@@ -14,6 +14,7 @@ import {formatDate, formatDateTime} from '@/utils/date';
 import {getCategoryMeta} from '@/constants/categories';
 import {openInMaps} from '@/api/location.service';
 import {shallow} from 'zustand/shallow';
+import {CONTACTS} from '@/constants/contacts';
 
 export default function ExpenseDetailScreen() {
   const route = useRoute<ExpenseDetailRouteProp>();
@@ -65,6 +66,15 @@ export default function ExpenseDetailScreen() {
     ]);
   };
 
+  const resolveSplitName = (splitUserId: string) => {
+    if (splitUserId === user?.id) return 'You';
+    if (splitUserId.startsWith('contact_')) {
+      const contact = CONTACTS.find(c => c.id === splitUserId);
+      return contact?.displayName || 'Unknown';
+    }
+    return memberNames[splitUserId] || 'Unknown';
+  };
+
   if (!expense) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -94,7 +104,7 @@ export default function ExpenseDetailScreen() {
           splits.map(split => (
             <View key={split.id} style={styles.splitRow}>
               <Text style={styles.splitUser}>
-                {split.userId === user?.id ? 'You' : (memberNames[split.userId] || 'Unknown')}
+                {resolveSplitName(split.userId)}
               </Text>
               <Text style={styles.splitAmount}>{formatCurrency(split.amount, expense.currency)}</Text>
             </View>
