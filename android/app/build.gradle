@@ -3,6 +3,21 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 /**
+ * Workaround for CMake configuration error with New Architecture autolinking.
+ * Ensures that codegen JNI directories in node_modules exist before CMake runs.
+ */
+def ensureCodegenDir(String path) {
+    File dir = file(path)
+    if (!dir.exists()) {
+        println("Creating missing codegen directory: ${path}")
+        dir.mkdirs()
+    }
+}
+
+ensureCodegenDir("../../node_modules/@react-native-async-storage/async-storage/android/build/generated/source/codegen/jni/")
+ensureCodegenDir("../../node_modules/react-native-image-picker/android/build/generated/source/codegen/jni/")
+
+/**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
