@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Expense, ExpenseSplit, AuditLog } from '@/types/models';
 import { expenseRepository } from '@/database/repositories/expenseRepository';
 import { auditLogRepository } from '@/database/repositories/auditLogRepository';
+import { getDatabase } from '@/database/db';
 import { generateId } from '@/utils/id';
 
 interface ExpensesState {
@@ -12,7 +13,7 @@ interface ExpensesState {
 }
 
 interface ExpensesActions {
-  loadExpenses: (groupId: string) => Promise<void>;
+  loadExpenses: () => Promise<void>;
   addExpense: (
     expense: Omit<Expense, 'id' | 'createdAt' | 'updatedAt'>,
     splits: Omit<ExpenseSplit, 'id'>[],
@@ -27,6 +28,7 @@ interface ExpensesActions {
   loadSplits: (expenseId: string) => Promise<void>;
   getSplitsForExpense: (expenseId: string) => ExpenseSplit[];
   getAuditLog: (expenseId: string) => Promise<AuditLog[]>;
+  getTotalPaid: (userId: string) => number;
 }
 
 export const useExpensesStore = create<ExpensesState & ExpensesActions>((set, get) => ({
@@ -35,10 +37,15 @@ export const useExpensesStore = create<ExpensesState & ExpensesActions>((set, ge
   isLoading: false,
   error: null,
 
-  loadExpenses: async (groupId: string) => {
+  loadExpenses: async () => {
+    if (get().expenses.length > 0) {
+      return;
+    }
+
     set({ isLoading: true, error: null });
     try {
-      const expenses = await expenseRepository.findByGroup(groupId);
+      await getDatabase(); // ensure DB ready
+      const expenses = await expenseRepository.findAll();
       set({ expenses });
     } catch (e) {
       set({ error: 'Failed to load expenses.' });
@@ -148,4 +155,9 @@ export const useExpensesStore = create<ExpensesState & ExpensesActions>((set, ge
 
   getAuditLog: expenseId =>
     auditLogRepository.findByEntity(expenseId),
+
+  getTotalPaid: userId =>
+    get().expenses
+      .filter(e => e.paidBy === userId)
+      .reduce((sum, e) => sum + e.amount, 0),
 }));

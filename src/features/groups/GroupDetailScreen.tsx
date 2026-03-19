@@ -1,8 +1,9 @@
 import React, {useEffect, useState} from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
-  StyleSheet, SafeAreaView, Alert,
+  StyleSheet, Alert,
 } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRoute, useNavigation} from '@react-navigation/native';
 import {GroupDetailRouteProp, GroupsNavProp} from '@/types/navigation';
 import {useGroupsStore} from '@/store/groups.store';
@@ -20,17 +21,17 @@ export default function GroupDetailScreen() {
   const {groupId} = route.params;
 
   const {groups, archiveGroup, unarchiveGroup} = useGroupsStore();
-  const {expenses, loadExpenses} = useExpensesStore();
+  const expenses = useExpensesStore(state => state.expenses);
   const {user} = useAuthStore();
 
   const group = groups.find(g => g.id === groupId);
+  const groupExpenses = expenses.filter(e => e.groupId === groupId);
 
   useEffect(() => {
-    loadExpenses(groupId);
     if (group) {
       navigation.setOptions({title: group.name});
     }
-  }, [groupId, loadExpenses, group, navigation]);
+  }, [group, navigation]);
 
   const handleArchiveToggle = () => {
     if (!group) {return;}
@@ -71,7 +72,7 @@ export default function GroupDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       {/* Header card */}
       <View style={styles.headerCard}>
         <Text style={styles.groupIcon}>{group.icon}</Text>
@@ -104,10 +105,10 @@ export default function GroupDetailScreen() {
 
       <Text style={styles.sectionLabel}>Activity</Text>
       <FlatList
-        data={expenses}
+        data={groupExpenses}
         keyExtractor={e => e.id}
         renderItem={renderExpense}
-        contentContainerStyle={expenses.length === 0 ? styles.empty : styles.list}
+        contentContainerStyle={groupExpenses.length === 0 ? styles.empty : styles.list}
         ListEmptyComponent={
           <EmptyState emoji="🧾" title="No expenses yet" subtitle="Tap 'Add Expense' to start tracking" />
         }
@@ -117,7 +118,7 @@ export default function GroupDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: '#f8f8fc'},
+  safe: {flex: 1, backgroundColor: '#fff'},
   headerCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -165,8 +166,13 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  list: {paddingHorizontal: 16, paddingBottom: 40},
-  empty: {flex: 1},
+  list: {
+    paddingHorizontal: 16,
+    paddingBottom: 120,
+    flexGrow: 1,
+    backgroundColor: '#fff',
+  },
+  empty: {flex: 1, justifyContent: 'center', alignItems: 'center'},
   expenseCard: {
     backgroundColor: '#fff',
     borderRadius: 14,

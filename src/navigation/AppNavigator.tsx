@@ -1,4 +1,5 @@
 import React from 'react';
+import {View} from 'react-native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {AppTabParamList} from '@/types/navigation';
 import GroupsStackNavigator from './GroupsStackNavigator';
@@ -16,11 +17,15 @@ export default function AppNavigator() {
         tabBarActiveTintColor: '#6C5CE7',
         tabBarInactiveTintColor: '#999',
         tabBarStyle: {
-          borderTopWidth: 1,
-          borderTopColor: '#eee',
+          backgroundColor: '#fff',
+          borderTopWidth: 0,
+          elevation: 0,
           height: 60,
           paddingBottom: 8,
         },
+        tabBarBackground: () => (
+          <View style={{flex: 1, backgroundColor: '#fff'}} />
+        ),
       }}>
       <Tab.Screen
         name="GroupsTab"

@@ -1,6 +1,7 @@
 import {create} from 'zustand';
 import {Group, GroupMember} from '@/types/models';
 import {groupRepository} from '@/database/repositories/groupRepository';
+import {getDatabase} from '@/database/db';
 import {generateId} from '@/utils/id';
 
 interface GroupsState {
@@ -34,9 +35,12 @@ export const useGroupsStore = create<GroupsState & GroupsActions>((set, get) => 
   error: null,
 
   loadGroups: async () => {
+    if (get().groups.length > 0) {return;}
     set({isLoading: true, error: null});
     try {
+      await getDatabase(); // ensure DB ready
       const groups = await groupRepository.findAll();
+      console.log('Loaded groups:', groups);
       set({groups});
     } catch (e) {
       set({error: 'Failed to load groups.'});

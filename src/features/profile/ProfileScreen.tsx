@@ -1,8 +1,9 @@
 import React, {useState} from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  StyleSheet, SafeAreaView, ScrollView,
+  StyleSheet, ScrollView,
 } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {useAuthStore} from '@/store/auth.store';
 import {useGroupsStore} from '@/store/groups.store';
 import {useExpensesStore} from '@/store/expenses.store';
@@ -25,11 +26,9 @@ export default function ProfileScreen() {
 
   if (!user) {return null;}
 
-  // Compute stats
   const activeGroups = groups.filter(g => !g.isArchived).length;
-  const totalPaid = expenses
-    .filter(e => e.paidBy === user.id)
-    .reduce((s, e) => s + e.amount, 0);
+  const getTotalPaid = useExpensesStore(state => state.getTotalPaid);
+  const totalPaid = getTotalPaid(user.id);
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -38,7 +37,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.container}>
         {/* Avatar preview */}
         <View style={styles.avatarSection}>

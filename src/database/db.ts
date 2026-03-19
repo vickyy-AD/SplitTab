@@ -5,46 +5,48 @@ import {ALL_SCHEMA_STATEMENTS} from './schema';
 SQLite.DEBUG(__DEV__);
 SQLite.enablePromise(true);
 
-let _db: SQLiteDatabase | null = null;
+let dbInstance: SQLiteDatabase | null = null;
+let dbPromise: Promise<SQLiteDatabase> | null = null;
 
 /**
  * Returns the singleton SQLite DB instance, opening and initialising it on
  * first call. All subsequent calls return the already-open connection.
+ * Ensures the database is fully ready (schema created) before resolving.
  */
 export async function getDatabase(): Promise<SQLiteDatabase> {
-  if (_db) {
-    return _db;
-  }
+  if (dbInstance) return dbInstance;
 
-  _db = await SQLite.openDatabase({
+  if (dbPromise) return dbPromise; // prevent multiple opens
+
+  dbPromise = SQLite.openDatabase({
     name: 'splittab.db',
     location: 'default',
-  });
-
-  await initializeSchema(_db);
-  return _db;
-}
-
-/**
- * Runs all CREATE TABLE IF NOT EXISTS statements in a single transaction.
- */
-async function initializeSchema(db: SQLiteDatabase): Promise<void> {
-  await db.transaction(tx => {
+  }).then(async db => {
     // Enable foreign key support (SQLite disables it by default)
-    tx.executeSql('PRAGMA foreign_keys = ON;');
+    await db.executeSql('PRAGMA foreign_keys = ON;');
 
     for (const statement of ALL_SCHEMA_STATEMENTS) {
-      tx.executeSql(statement);
+      await db.executeSql(statement);
     }
+
+    dbInstance = db;
+    console.log("DB READY");
+    return dbInstance;
+  }).catch(error => {
+    dbPromise = null;
+    throw error;
   });
+
+  return dbPromise;
 }
 
 /**
  * Closes the database connection. Useful in tests / app teardown.
  */
 export async function closeDatabase(): Promise<void> {
-  if (_db) {
-    await _db.close();
-    _db = null;
+  if (dbInstance) {
+    await dbInstance.close();
+    dbInstance = null;
+    dbPromise = null;
   }
 }

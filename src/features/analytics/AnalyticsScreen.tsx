@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
-import {View, Text, ScrollView, StyleSheet, SafeAreaView} from 'react-native';
+import {View, Text, ScrollView, StyleSheet} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {useExpensesStore} from '@/store/expenses.store';
 import {useAuthStore} from '@/store/auth.store';
 import {useGroupsStore} from '@/store/groups.store';
@@ -81,7 +82,7 @@ export default function AnalyticsScreen() {
   const maxMonthly = Math.max(...monthlyData.map(m => m.total), 1);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.heading}>Analytics</Text>
 

@@ -18,6 +18,7 @@ export default function GroupsStackNavigator() {
   return (
     <Stack.Navigator
       screenOptions={{
+        headerShown: false,
         headerBackTitleVisible: false,
         headerTintColor: '#333',
       }}>

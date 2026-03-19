@@ -3,12 +3,12 @@ import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {RootStackParamList} from '@/types/navigation';
 import {useAuthStore} from '@/store/auth.store';
+import {useExpensesStore} from '@/store/expenses.store';
 import {linking} from './linkingConfig';
 import AuthNavigator from './AuthNavigator';
 import AppNavigator from './AppNavigator';
 import {prewarmRateCache} from '@/api/currency.service';
 import {requestNotificationPermissions} from '@/utils/notifications';
-import {getDatabase} from '@/database/db';
 
 const Root = createNativeStackNavigator<RootStackParamList>();
 
@@ -16,9 +16,9 @@ export default function RootNavigator() {
   const {user, isOnboarded, isLoading, loadSession} = useAuthStore();
 
   useEffect(() => {
-    // Boot sequence: DB → session → permissions → cache
+    // Boot sequence: session → permissions → cache 
+    // (DB is handled by App.tsx wrapper before mounting)
     (async () => {
-      await getDatabase();       // ensure schema is created
       await loadSession();       // restore user session
       await requestNotificationPermissions().catch(() => {});
       await prewarmRateCache().catch(() => {}); // best-effort

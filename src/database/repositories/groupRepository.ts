@@ -73,8 +73,29 @@ export const groupRepository = {
 
   // ─── Members ────────────────────────────────────────────────
 
+  async ensureUserExists(userId: string): Promise<void> {
+    const db = await getDatabase();
+    await db.executeSql(
+      `INSERT OR IGNORE INTO users 
+       (id, displayName, email, avatarColor, preferredCurrency, createdAt)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        userId,
+        userId,
+        userId + '@dummy.com',
+        '#cccccc',
+        'INR',
+        new Date().toISOString(),
+      ]
+    );
+  },
+
   async addMember(member: GroupMember): Promise<void> {
     const db = await getDatabase();
+    
+    // Ensure the user exists to prevent foreign key constraint failures
+    await this.ensureUserExists(member.userId);
+
     await db.executeSql(
       `INSERT OR IGNORE INTO group_members (id, groupId, userId, joinedAt)
        VALUES (?, ?, ?, ?);`,

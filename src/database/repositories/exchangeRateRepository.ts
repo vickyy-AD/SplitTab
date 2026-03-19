@@ -46,16 +46,14 @@ export const exchangeRateRepository = {
   async upsertBulk(base: Currency, rates: Record<string, number>): Promise<void> {
     const db = await getDatabase();
     const now = new Date().toISOString();
-    await db.transaction(tx => {
-      for (const [target, rate] of Object.entries(rates)) {
-        const id = `${base}_${target}`;
-        tx.executeSql(
-          `INSERT OR REPLACE INTO cached_exchange_rates
-            (id, baseCurrency, targetCurrency, rate, fetchedAt)
-           VALUES (?, ?, ?, ?, ?);`,
-          [id, base, target, rate, now],
-        );
-      }
-    });
+    for (const [target, rate] of Object.entries(rates)) {
+      const id = `${base}_${target}`;
+      await db.executeSql(
+        `INSERT OR REPLACE INTO cached_exchange_rates
+          (id, baseCurrency, targetCurrency, rate, fetchedAt)
+         VALUES (?, ?, ?, ?, ?);`,
+        [id, base, target, rate, now],
+      );
+    }
   },
 };

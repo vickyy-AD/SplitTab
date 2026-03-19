@@ -15,6 +15,7 @@ import {convertAmount} from '@/api/currency.service';
 import {generateId} from '@/utils/id';
 import {launchImageLibrary} from 'react-native-image-picker';
 import {searchLocations, LocationResult} from '@/api/location.service';
+import {CONTACTS} from '@/constants/contacts';
 
 const SPLIT_TYPES: {key: SplitType; label: string}[] = [
   {key: 'equal', label: 'Equal'},
@@ -45,6 +46,24 @@ export default function AddExpenseScreen() {
   const [locationResults, setLocationResults] = useState<LocationResult[]>([]);
   const [locationQuery, setLocationQuery] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [members, setMembers] = useState<{userId: string; displayName: string}[]>([]);
+  const [exactAmounts, setExactAmounts] = useState<Record<string, string>>({});
+  const [percentages, setPercentages] = useState<Record<string, string>>({});
+
+  React.useEffect(() => {
+    getMembersForGroup(groupId).then(groupMembers => {
+      const formatted = groupMembers.map(m => {
+        let name = 'Unknown';
+        if (m.userId === user?.id) name = 'You';
+        else if (m.userId.startsWith('contact_')) {
+          const c = CONTACTS.find(c => c.id === m.userId);
+          name = c?.displayName || 'Unknown';
+        }
+        return {userId: m.userId, displayName: name};
+      });
+      setMembers(formatted);
+    });
+  }, [groupId, getMembersForGroup, user?.id]);
 
   const handlePickReceipt = async () => {
     const result = await launchImageLibrary({mediaType: 'photo', quality: 0.8});
@@ -78,8 +97,36 @@ export default function AddExpenseScreen() {
 
     setIsSubmitting(true);
     try {
-      const members = await getMembersForGroup(groupId);
       const memberIds = members.map(m => m.userId);
+
+      const parsedExact: Record<string, number> = {};
+      const parsedPercents: Record<string, number> = {};
+
+      if (splitType === 'exact') {
+        let sum = 0;
+        for (const m of memberIds) {
+          const val = parseFloat(exactAmounts[m]) || 0;
+          parsedExact[m] = val;
+          sum += val;
+        }
+        if (Math.abs(sum - numericAmount) > 0.01) {
+          Alert.alert('Validation Error', `Exact amounts sum to ${sum}, but total is ${numericAmount}.`);
+          setIsSubmitting(false);
+          return;
+        }
+      } else if (splitType === 'percentage') {
+        let sum = 0;
+        for (const m of memberIds) {
+          const val = parseFloat(percentages[m]) || 0;
+          parsedPercents[m] = val;
+          sum += val;
+        }
+        if (Math.abs(sum - 100) > 0.01) {
+          Alert.alert('Validation Error', `Percentages sum to ${sum}%, but must equal 100%.`);
+          setIsSubmitting(false);
+          return;
+        }
+      }
 
       const expenseId = generateId();
       const splits = calculateSplits({
@@ -87,6 +134,8 @@ export default function AddExpenseScreen() {
         amount: numericAmount,
         memberIds,
         type: splitType,
+        exactAmounts: parsedExact,
+        percentages: parsedPercents,
       });
 
       const {rate} = await convertAmount(numericAmount, currency, user.preferredCurrency).catch(() => ({rate: 1, converted: numericAmount}));
@@ -161,6 +210,42 @@ export default function AddExpenseScreen() {
           ))}
         </View>
 
+        {splitType === 'exact' && (
+          <View style={styles.listSection}>
+            <Text style={styles.label}>Exact Amounts</Text>
+            {members.map(m => (
+              <View key={m.userId} style={styles.splitInputRow}>
+                <Text style={styles.splitInputName}>{m.displayName}</Text>
+                <TextInput
+                  style={styles.splitInputField}
+                  keyboardType="decimal-pad"
+                  placeholder="0.00"
+                  value={exactAmounts[m.userId] || ''}
+                  onChangeText={val => setExactAmounts(prev => ({...prev, [m.userId]: val}))}
+                />
+              </View>
+            ))}
+          </View>
+        )}
+
+        {splitType === 'percentage' && (
+          <View style={styles.listSection}>
+            <Text style={styles.label}>Percentages</Text>
+            {members.map(m => (
+              <View key={m.userId} style={styles.splitInputRow}>
+                <Text style={styles.splitInputName}>{m.displayName}</Text>
+                <TextInput
+                  style={styles.splitInputField}
+                  keyboardType="decimal-pad"
+                  placeholder="0%"
+                  value={percentages[m.userId] || ''}
+                  onChangeText={val => setPercentages(prev => ({...prev, [m.userId]: val}))}
+                />
+              </View>
+            ))}
+          </View>
+        )}
+
         <Text style={styles.label}>Location (optional)</Text>
         <TextInput
           style={styles.input}
@@ -209,4 +294,8 @@ const styles = StyleSheet.create({
   submitBtn: {marginTop: 24, backgroundColor: '#6C5CE7', paddingVertical: 16, borderRadius: 14, alignItems: 'center'},
   submitDisabled: {opacity: 0.6},
   submitText: {color: '#fff', fontWeight: '700', fontSize: 16},
+  listSection: {marginTop: 16, backgroundColor: '#f9f9f9', padding: 12, borderRadius: 12},
+  splitInputRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8},
+  splitInputName: {fontSize: 14, color: '#333', flex: 1},
+  splitInputField: {width: 80, borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 8, padding: 8, textAlign: 'right', backgroundColor: '#fff', color: '#333', fontSize: 16},
 });

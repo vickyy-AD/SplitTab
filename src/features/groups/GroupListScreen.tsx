@@ -5,8 +5,8 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
 } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {GroupsStackParamList} from '@/types/navigation';
 import {useGroupsStore} from '@/store/groups.store';
@@ -22,15 +22,18 @@ type Props = {
 };
 
 export default function GroupListScreen({navigation}: Props) {
-  const {groups, loadGroups, setActiveGroup} = useGroupsStore();
-  const {user} = useAuthStore();
+  const groups = useGroupsStore(state => state.groups);
+  const setActiveGroup = useGroupsStore(state => state.setActiveGroup);
+  const user = useAuthStore(state => state.user);
   const [showArchived, setShowArchived] = useState(false);
 
-  useEffect(() => {
-    loadGroups();
-  }, [loadGroups]);
+  const activeGroups = groups.filter(g => !g.isArchived);
+  const archivedGroups = groups.filter(g => !!g.isArchived);
+  const displayData = [...(showArchived ? archivedGroups : activeGroups)].reverse();
 
-  const filtered = groups.filter(g => g.isArchived === showArchived);
+  useEffect(() => {
+    console.log('UI groups:', groups);
+  }, [groups]);
 
   const handlePress = (group: Group) => {
     setActiveGroup(group.id);
@@ -56,7 +59,7 @@ export default function GroupListScreen({navigation}: Props) {
   );
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.title}>Groups</Text>
         {user && <Avatar name={user.displayName} color={user.avatarColor} size={36} />}
@@ -75,19 +78,23 @@ export default function GroupListScreen({navigation}: Props) {
         </TouchableOpacity>
       </View>
 
-      <FlatList
-        data={filtered}
-        keyExtractor={g => g.id}
-        renderItem={renderItem}
-        contentContainerStyle={filtered.length === 0 ? styles.empty : styles.list}
-        ListEmptyComponent={
+      {displayData.length > 0 ? (
+        <FlatList
+          data={displayData}
+          keyExtractor={g => g.id}
+          extraData={groups}
+          renderItem={renderItem}
+          contentContainerStyle={styles.list}
+        />
+      ) : (
+        <View style={styles.empty}>
           <EmptyState
             emoji="🏖️"
             title="No groups yet"
             subtitle="Tap + to create your first group"
           />
-        }
-      />
+        </View>
+      )}
 
       <TouchableOpacity
         style={styles.fab}
@@ -99,7 +106,7 @@ export default function GroupListScreen({navigation}: Props) {
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: '#f8f8fc'},
+  safe: {flex: 1, backgroundColor: '#fff'},
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -118,9 +125,14 @@ const styles = StyleSheet.create({
   },
   tabActive: {backgroundColor: '#6C5CE7'},
   tabText: {fontSize: 14, fontWeight: '600', color: '#666'},
-  tabTextActive: {color: '#fff'},
-  list: {paddingHorizontal: 16, paddingBottom: 100},
-  empty: {flex: 1},
+  tabTextActive: {color: '#6C5CE7', fontWeight: '700'},
+  list: {
+    paddingHorizontal: 16,
+    paddingBottom: 120,
+    flexGrow: 1,
+    backgroundColor: '#fff',
+  },
+  empty: {flex: 1, justifyContent: 'center', alignItems: 'center'},
   card: {
     backgroundColor: '#fff',
     borderRadius: 16,
