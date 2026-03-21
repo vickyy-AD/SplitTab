@@ -10,8 +10,10 @@ import {
 } from '@/utils/notifications';
 import {generateId} from '@/utils/id';
 import {formatCurrency} from '@/utils/currency';
+import {useTheme} from '@/theme/ThemeContext';
 
 export default function NotificationsScreen() {
+  const {colors, isDark} = useTheme();
   const {user} = useAuthStore();
 
   const handleSimulateExpense = async () => {
@@ -35,62 +37,83 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]} edges={['top']}>
       <View style={styles.container}>
-        <Text style={styles.heading}>Notification Simulator</Text>
-        <Text style={styles.subtext}>
-          Test local notifications with deep-link support.{'\n'}
-          Tap a notification to navigate to the relevant screen.
+        <Text style={[styles.heading, {color: colors.text}]}>Simulate Alerts</Text>
+        <Text style={[styles.subtext, {color: colors.subText}]}>
+          Test local notifications with deep-link support. Tap a notification to navigate to screens.
         </Text>
 
-        <TouchableOpacity style={styles.card} onPress={handleSimulateExpense}>
-          <Text style={styles.cardEmoji}>🧾</Text>
-          <View>
-            <Text style={styles.cardTitle}>Simulate New Expense</Text>
-            <Text style={styles.cardDesc}>Triggers a notification for a new expense. Tap it to open Expense Detail.</Text>
+        <TouchableOpacity 
+          style={[styles.card, {backgroundColor: colors.card, borderLeftColor: colors.primary, shadowColor: colors.shadow, shadowOpacity: isDark ? 0.3 : 0.08}]} 
+          onPress={handleSimulateExpense}
+          activeOpacity={0.7}
+        >
+          <View style={[styles.emojiBg, {backgroundColor: colors.background}]}>
+            <Text style={styles.cardEmoji}>🧾</Text>
+          </View>
+          <View style={styles.cardContent}>
+            <Text style={[styles.cardTitle, {color: colors.text}]}>New Expense</Text>
+            <Text style={[styles.cardDesc, {color: colors.subText}]}>Triggers a notification for a new expense. Tap to open detail.</Text>
           </View>
         </TouchableOpacity>
 
-        <TouchableOpacity style={[styles.card, styles.cardGreen]} onPress={handleSimulateSettlement}>
-          <Text style={styles.cardEmoji}>✅</Text>
-          <View>
-            <Text style={styles.cardTitle}>Simulate Settlement</Text>
-            <Text style={styles.cardDesc}>Triggers a notification for a settlement. Tap it to open Settlement screen.</Text>
+        <TouchableOpacity 
+          style={[styles.card, {backgroundColor: colors.card, borderLeftColor: colors.success, shadowColor: colors.shadow, shadowOpacity: isDark ? 0.3 : 0.08}]} 
+          onPress={handleSimulateSettlement}
+          activeOpacity={0.7}
+        >
+          <View style={[styles.emojiBg, {backgroundColor: colors.background}]}>
+            <Text style={styles.cardEmoji}>✅</Text>
+          </View>
+          <View style={styles.cardContent}>
+            <Text style={[styles.cardTitle, {color: colors.text}]}>New Settlement</Text>
+            <Text style={[styles.cardDesc, {color: colors.subText}]}>Triggers a notification for a settlement. Tap to open settlement.</Text>
           </View>
         </TouchableOpacity>
 
-        <Text style={styles.note}>
-          💡 Works in foreground, background, and when app is closed (deep-link via splittab:// URL scheme).
-        </Text>
+        <View style={[styles.noteContainer, {backgroundColor: isDark ? '#1C1C1E' : '#F0F0FF'}]}>
+          <Text style={[styles.note, {color: isDark ? colors.subText : colors.primary}]}>
+            💡 Works in foreground, background, and when app is closed via deep-links.
+          </Text>
+        </View>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: '#f8f8fc'},
-  container: {flex: 1, padding: 24},
-  heading: {fontSize: 26, fontWeight: '800', color: '#1a1a2e', marginBottom: 8},
-  subtext: {fontSize: 14, color: '#666', lineHeight: 22, marginBottom: 32},
+  safe: {flex: 1},
+  container: {flex: 1, padding: 20},
+  heading: {fontSize: 32, fontWeight: '900', marginBottom: 12, letterSpacing: -0.5},
+  subtext: {fontSize: 15, fontWeight: '500', lineHeight: 22, marginBottom: 32},
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 18,
+    borderRadius: 20,
+    padding: 20,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 16,
+    alignItems: 'center',
     marginBottom: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: '#6C5CE7',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.08,
-    shadowRadius: 5,
+    borderLeftWidth: 6,
+    elevation: 4,
+    shadowOffset: {width: 0, height: 4},
+    shadowRadius: 10,
   },
-  cardGreen: {borderLeftColor: '#27ae60'},
-  cardEmoji: {fontSize: 32},
-  cardTitle: {fontSize: 16, fontWeight: '700', color: '#1a1a2e', marginBottom: 4},
-  cardDesc: {fontSize: 13, color: '#666', lineHeight: 18, flex: 1},
-  note: {fontSize: 13, color: '#888', lineHeight: 20, marginTop: 8, fontStyle: 'italic'},
+  emojiBg: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  cardEmoji: {fontSize: 28},
+  cardContent: {flex: 1},
+  cardTitle: {fontSize: 18, fontWeight: '800', marginBottom: 4},
+  cardDesc: {fontSize: 13, fontWeight: '500', lineHeight: 18},
+  noteContainer: {
+    marginTop: 24,
+    padding: 16,
+    borderRadius: 16,
+  },
+  note: {fontSize: 13, fontWeight: '600', textAlign: 'center', lineHeight: 20},
 });

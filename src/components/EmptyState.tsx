@@ -1,5 +1,6 @@
 import React from 'react';
 import {View, Text, StyleSheet} from 'react-native';
+import {useTheme} from '@/theme/ThemeContext';
 
 interface Props {
   emoji?: string;
@@ -8,11 +9,12 @@ interface Props {
 }
 
 export default function EmptyState({emoji = '📭', title, subtitle}: Props) {
+  const {colors} = useTheme();
   return (
     <View style={styles.container}>
       <Text style={styles.emoji}>{emoji}</Text>
-      <Text style={styles.title}>{title}</Text>
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      <Text style={[styles.title, {color: colors.text}]}>{title}</Text>
+      {subtitle ? <Text style={[styles.subtitle, {color: colors.subText}]}>{subtitle}</Text> : null}
     </View>
   );
 }
@@ -29,13 +31,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#333',
     textAlign: 'center',
     marginBottom: 8,
   },
   subtitle: {
     fontSize: 14,
-    color: '#666',
     textAlign: 'center',
     lineHeight: 20,
   },

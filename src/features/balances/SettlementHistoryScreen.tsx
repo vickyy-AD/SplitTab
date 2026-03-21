@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
-  StyleSheet, SafeAreaView,
+  StyleSheet, SafeAreaView, ScrollView,
 } from 'react-native';
 import {useRoute} from '@react-navigation/native';
 import {SettlementHistoryRouteProp} from '@/types/navigation';
@@ -11,8 +11,10 @@ import {formatCurrency} from '@/utils/currency';
 import {formatDateTime} from '@/utils/date';
 import EmptyState from '@/components/EmptyState';
 import CustomToolbar from '@/components/CustomToolbar';
+import {useTheme} from '@/theme/ThemeContext';
 
 export default function SettlementHistoryScreen() {
+  const {colors, isDark} = useTheme();
   const route = useRoute<SettlementHistoryRouteProp>();
   const {groupId} = route.params;
 
@@ -32,45 +34,54 @@ export default function SettlementHistoryScreen() {
     : settlements;
 
   const renderItem = ({item}: {item: Settlement}) => (
-    <View style={styles.card}>
+    <View style={[styles.card, {backgroundColor: colors.card, shadowColor: colors.shadow, shadowOpacity: isDark ? 0.3 : 0.06}]}>
       <View style={styles.cardLeft}>
-        <Text style={styles.from}>{item.fromUserId}</Text>
-        <Text style={styles.arrow}>→</Text>
-        <Text style={styles.to}>{item.toUserId}</Text>
+        <Text style={[styles.from, {color: '#FF5252'}]}>{item.fromUserId}</Text>
+        <Text style={[styles.arrow, {color: colors.subText}]}>→</Text>
+        <Text style={[styles.to, {color: '#4CAF50'}]}>{item.toUserId}</Text>
       </View>
       <View style={styles.cardRight}>
-        <Text style={styles.amount}>{formatCurrency(item.amount, item.currency)}</Text>
-        <Text style={styles.date}>{formatDateTime(item.settledAt)}</Text>
+        <Text style={[styles.amount, {color: colors.primary}]}>{formatCurrency(item.amount, item.currency)}</Text>
+        <Text style={[styles.date, {color: colors.subText}]}>{formatDateTime(item.settledAt)}</Text>
       </View>
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]}>
       <CustomToolbar title="Settlement History" />
-      {/* Filter by member */}
-      <View style={styles.filterRow}>
-        <TouchableOpacity
-          style={[styles.filterChip, !filterUser && styles.filterActive]}
-          onPress={() => setFilterUser(null)}>
-          <Text style={[styles.filterText, !filterUser && styles.filterTextActive]}>All</Text>
-        </TouchableOpacity>
-        {uniqueUsers.map(uid => (
+      
+      <View style={[styles.filterRow, {backgroundColor: colors.background, borderBottomColor: colors.border}]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <TouchableOpacity
-            key={uid}
-            style={[styles.filterChip, filterUser === uid && styles.filterActive]}
-            onPress={() => setFilterUser(filterUser === uid ? null : uid)}>
-            <Text style={[styles.filterText, filterUser === uid && styles.filterTextActive]}>
-              {uid.length > 10 ? uid.slice(0, 10) + '…' : uid}
-            </Text>
+            style={[
+              styles.filterChip, 
+              {backgroundColor: !filterUser ? colors.primary : colors.card, borderColor: colors.border}
+            ]}
+            onPress={() => setFilterUser(null)}>
+            <Text style={[styles.filterText, {color: !filterUser ? '#FFF' : colors.subText}]}>All</Text>
           </TouchableOpacity>
-        ))}
+          {uniqueUsers.map(uid => (
+            <TouchableOpacity
+              key={uid}
+              style={[
+                styles.filterChip, 
+                {backgroundColor: filterUser === uid ? colors.primary : colors.card, borderColor: colors.border}
+              ]}
+              onPress={() => setFilterUser(filterUser === uid ? null : uid)}>
+              <Text style={[styles.filterText, {color: filterUser === uid ? '#FFF' : colors.subText}]}>
+                {uid.length > 10 ? uid.slice(0, 10) + '…' : uid}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
       </View>
 
       <FlatList
         data={filtered}
         keyExtractor={s => s.id}
         renderItem={renderItem}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={filtered.length === 0 ? styles.empty : styles.list}
         ListEmptyComponent={<EmptyState emoji="📋" title="No settlements" subtitle="Record a settlement to see it here." />}
       />
@@ -79,32 +90,37 @@ export default function SettlementHistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: '#f8f8fc'},
-  filterRow: {flexDirection: 'row', flexWrap: 'wrap', padding: 12, gap: 8, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0'},
-  filterChip: {paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, backgroundColor: '#f0f0f0'},
-  filterActive: {backgroundColor: '#6C5CE7'},
-  filterText: {fontSize: 13, fontWeight: '600', color: '#555'},
-  filterTextActive: {color: '#fff'},
+  safe: {flex: 1},
+  filterRow: {
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1.5,
+  },
+  filterChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 8,
+    borderWidth: 1,
+  },
+  filterText: {fontSize: 13, fontWeight: '700'},
   list: {padding: 16, paddingBottom: 40},
   empty: {flex: 1},
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 18,
+    padding: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 10,
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 1},
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
+    marginBottom: 12,
+    elevation: 2,
+    shadowOffset: {width: 0, height: 2},
+    shadowRadius: 6,
   },
-  cardLeft: {flexDirection: 'row', alignItems: 'center', gap: 8},
-  from: {fontSize: 14, fontWeight: '700', color: '#e74c3c'},
-  arrow: {fontSize: 16, color: '#999'},
-  to: {fontSize: 14, fontWeight: '700', color: '#27ae60'},
+  cardLeft: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  from: {fontSize: 14, fontWeight: '800'},
+  arrow: {fontSize: 18, fontWeight: '900'},
+  to: {fontSize: 14, fontWeight: '800'},
   cardRight: {alignItems: 'flex-end'},
-  amount: {fontSize: 15, fontWeight: '700', color: '#6C5CE7'},
-  date: {fontSize: 11, color: '#999', marginTop: 3},
+  amount: {fontSize: 16, fontWeight: '800'},
+  date: {fontSize: 11, fontWeight: '500', marginTop: 4},
 });

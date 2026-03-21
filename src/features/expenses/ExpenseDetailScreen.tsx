@@ -16,8 +16,10 @@ import {openInMaps} from '@/api/location.service';
 import {shallow} from 'zustand/shallow';
 import {CONTACTS} from '@/constants/contacts';
 import CustomToolbar from '@/components/CustomToolbar';
+import {useTheme} from '@/theme/ThemeContext';
 
 export default function ExpenseDetailScreen() {
+  const {colors, isDark} = useTheme();
   const route = useRoute<ExpenseDetailRouteProp>();
   const navigation = useNavigation<GroupsNavProp>();
   const {expenseId} = route.params;
@@ -32,10 +34,6 @@ export default function ExpenseDetailScreen() {
   const {user} = useAuthStore();
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [memberNames, setMemberNames] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-  console.log("UI splits:", splits);
-}, [splits]);
 
   useEffect(() => {
     if (!expenseId || !expense?.groupId) {return;}
@@ -78,8 +76,11 @@ export default function ExpenseDetailScreen() {
 
   if (!expense) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <Text style={styles.notFound}>Expense not found.</Text>
+      <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]}>
+        <CustomToolbar title="Expense Detail" />
+        <View style={styles.centered}>
+          <Text style={[styles.notFound, {color: colors.subText}]}>Expense not found.</Text>
+        </View>
       </SafeAreaView>
     );
   }
@@ -87,36 +88,40 @@ export default function ExpenseDetailScreen() {
   const meta = getCategoryMeta(expense.category);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]}>
       <CustomToolbar title="Expense Detail" />
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Header */}
-        <View style={styles.headerCard}>
-          <Text style={styles.emoji}>{meta.emoji}</Text>
-          <Text style={styles.title}>{expense.description}</Text>
-          <Text style={styles.amount}>{formatCurrency(expense.amount, expense.currency)}</Text>
-          <Text style={styles.date}>{formatDate(expense.date)} · {meta.label}</Text>
+        <View style={[styles.headerCard, {backgroundColor: colors.card, shadowColor: colors.shadow, shadowOpacity: isDark ? 0.3 : 0.08}]}>
+          <View style={[styles.emojiContainer, {backgroundColor: colors.background}]}>
+            <Text style={styles.emoji}>{meta.emoji}</Text>
+          </View>
+          <Text style={[styles.title, {color: colors.text}]}>{expense.description}</Text>
+          <Text style={[styles.amount, {color: colors.primary}]}>{formatCurrency(expense.amount, expense.currency)}</Text>
+          <Text style={[styles.date, {color: colors.subText}]}>{formatDate(expense.date)} · {meta.label}</Text>
         </View>
 
         {/* Split breakdown */}
-        <Text style={styles.sectionTitle}>Split breakdown</Text>
-        {splits.length === 0 ? (
-          <Text style={styles.empty}>No split details found.</Text>
-        ) : (
-          splits.map(split => (
-            <View key={split.id} style={styles.splitRow}>
-              <Text style={styles.splitUser}>
-                {resolveSplitName(split.userId)}
-              </Text>
-              <Text style={styles.splitAmount}>{formatCurrency(split.amount, expense.currency)}</Text>
-            </View>
-          ))
-        )}
+        <Text style={[styles.sectionTitle, {color: colors.subText}]}>Split breakdown</Text>
+        <View style={[styles.section, {backgroundColor: colors.card}]}>
+          {splits.length === 0 ? (
+            <Text style={[styles.empty, {color: colors.subText}]}>No split details found.</Text>
+          ) : (
+            splits.map((split, i) => (
+              <View key={split.id} style={[styles.splitRow, i < splits.length - 1 && {borderBottomColor: colors.border, borderBottomWidth: 1}]}>
+                <Text style={[styles.splitUser, {color: colors.text}]}>
+                  {resolveSplitName(split.userId)}
+                </Text>
+                <Text style={[styles.splitAmount, {color: colors.text}]}>{formatCurrency(split.amount, expense.currency)}</Text>
+              </View>
+            ))
+          )}
+        </View>
 
         {/* Receipt */}
         {expense.receiptImageUri ? (
           <>
-            <Text style={styles.sectionTitle}>Receipt</Text>
+            <Text style={[styles.sectionTitle, {color: colors.subText}]}>Receipt</Text>
             <Image source={{uri: expense.receiptImageUri}} style={styles.receipt} resizeMode="cover" />
           </>
         ) : null}
@@ -124,44 +129,53 @@ export default function ExpenseDetailScreen() {
         {/* Location */}
         {expense.locationName ? (
           <>
-            <Text style={styles.sectionTitle}>Location</Text>
+            <Text style={[styles.sectionTitle, {color: colors.subText}]}>Location</Text>
             <TouchableOpacity
-              style={styles.locationRow}
+              style={[styles.locationRow, {backgroundColor: colors.card}]}
+              activeOpacity={0.7}
               onPress={() =>
                 expense.locationLat && expense.locationLon
                   ? openInMaps(String(expense.locationLat), String(expense.locationLon), expense.locationName!)
                   : null
               }>
-              <Text style={styles.locationText}>📍 {expense.locationName}</Text>
-              <Text style={styles.mapsLink}>Open Maps →</Text>
+              <View style={styles.locationInfo}>
+                <Text style={[styles.locationText, {color: colors.text}]} numberOfLines={1}>📍 {expense.locationName}</Text>
+                <Text style={[styles.mapsLink, {color: colors.primary}]}>Open in Maps</Text>
+              </View>
+              <Text style={[styles.arrow, {color: colors.subText}]}>→</Text>
             </TouchableOpacity>
           </>
         ) : null}
 
         {/* Audit history */}
-        <Text style={styles.sectionTitle}>Audit history</Text>
-        {auditLogs.length === 0 ? (
-          <Text style={styles.empty}>No changes recorded.</Text>
-        ) : (
-          auditLogs.map(log => (
-            <View key={log.id} style={styles.auditRow}>
-              <Text style={styles.auditAction}>{log.action.toUpperCase()}</Text>
-              <Text style={styles.auditTime}>{formatDateTime(log.timestamp)}</Text>
-            </View>
-          ))
-        )}
+        <Text style={[styles.sectionTitle, {color: colors.subText}]}>Audit history</Text>
+        <View style={[styles.section, {backgroundColor: colors.card}]}>
+          {auditLogs.length === 0 ? (
+            <Text style={[styles.empty, {color: colors.subText}]}>No changes recorded.</Text>
+          ) : (
+            auditLogs.map((log, i) => (
+              <View key={log.id} style={[styles.auditRow, i < auditLogs.length - 1 && {borderBottomColor: colors.border, borderBottomWidth: 1}]}>
+                <Text style={[styles.auditAction, {color: colors.primary}]}>{log.action.toUpperCase()}</Text>
+                <Text style={[styles.auditTime, {color: colors.subText}]}>{formatDateTime(log.timestamp)}</Text>
+              </View>
+            ))
+          )}
+        </View>
 
         {/* Actions */}
         <View style={styles.actions}>
           <TouchableOpacity
-            style={styles.editBtn}
+            style={[styles.editBtn, {backgroundColor: colors.primary}]}
             onPress={() =>
               navigation.navigate('EditExpense', {expenseId, groupId: expense.groupId})
             }>
-            <Text style={styles.editBtnText}>Edit</Text>
+            <Text style={[styles.editBtnText, {color: colors.textOnPrimary}]}>Edit Expense</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.deleteBtn} onPress={handleDelete}>
-            <Text style={styles.deleteBtnText}>Delete</Text>
+          <TouchableOpacity 
+            style={[styles.deleteBtn, {borderColor: colors.error}]} 
+            onPress={handleDelete}
+          >
+            <Text style={[styles.deleteBtnText, {color: colors.error}]}>Delete</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -170,40 +184,91 @@ export default function ExpenseDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: '#f8f8fc'},
+  safe: {flex: 1},
   container: {padding: 16, paddingBottom: 48},
-  notFound: {textAlign: 'center', marginTop: 48, color: '#999'},
+  centered: {flex: 1, justifyContent: 'center', alignItems: 'center'},
+  notFound: {fontSize: 16, fontWeight: '600'},
   headerCard: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 20,
+    borderRadius: 24,
+    padding: 24,
     alignItems: 'center',
-    marginBottom: 20,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
+    marginBottom: 24,
+    elevation: 4,
+    shadowOffset: {width: 0, height: 4},
+    shadowRadius: 12,
   },
-  emoji: {fontSize: 40, marginBottom: 8},
-  title: {fontSize: 20, fontWeight: '700', color: '#1a1a2e', textAlign: 'center'},
-  amount: {fontSize: 28, fontWeight: '800', color: '#6C5CE7', marginTop: 4},
-  date: {fontSize: 13, color: '#999', marginTop: 4},
-  sectionTitle: {fontSize: 13, fontWeight: '700', color: '#999', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 20, marginBottom: 10},
-  splitRow: {flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#f0f0f0'},
-  splitUser: {fontSize: 15, color: '#333'},
-  splitAmount: {fontSize: 15, fontWeight: '600', color: '#333'},
-  receipt: {width: '100%', height: 200, borderRadius: 12},
-  locationRow: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, backgroundColor: '#fff', borderRadius: 12},
-  locationText: {fontSize: 14, color: '#333', flex: 1},
-  mapsLink: {fontSize: 13, color: '#6C5CE7', fontWeight: '600'},
-  auditRow: {flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#f5f5f5'},
-  auditAction: {fontSize: 13, fontWeight: '700', color: '#6C5CE7'},
-  auditTime: {fontSize: 12, color: '#999'},
-  empty: {fontSize: 13, color: '#bbb', fontStyle: 'italic'},
-  actions: {flexDirection: 'row', gap: 12, marginTop: 28},
-  editBtn: {flex: 1, backgroundColor: '#6C5CE7', paddingVertical: 14, borderRadius: 12, alignItems: 'center'},
-  editBtnText: {color: '#fff', fontWeight: '700'},
-  deleteBtn: {flex: 1, backgroundColor: '#fff', paddingVertical: 14, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#e74c3c'},
-  deleteBtnText: {color: '#e74c3c', fontWeight: '700'},
+  emojiContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+    elevation: 2,
+  },
+  emoji: {fontSize: 40},
+  title: {fontSize: 22, fontWeight: '800', textAlign: 'center'},
+  amount: {fontSize: 32, fontWeight: '900', marginTop: 8},
+  date: {fontSize: 14, fontWeight: '600', marginTop: 6},
+  sectionTitle: {
+    fontSize: 12, 
+    fontWeight: '800', 
+    textTransform: 'uppercase', 
+    letterSpacing: 1, 
+    marginTop: 28, 
+    marginBottom: 12,
+    marginLeft: 4,
+  },
+  section: {
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    overflow: 'hidden',
+  },
+  splitRow: {
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    paddingVertical: 16,
+  },
+  splitUser: {fontSize: 16, fontWeight: '600'},
+  splitAmount: {fontSize: 16, fontWeight: '700'},
+  receipt: {width: '100%', height: 250, borderRadius: 20, marginTop: 4},
+  locationRow: {
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    padding: 16, 
+    borderRadius: 20,
+  },
+  locationInfo: {flex: 1},
+  locationText: {fontSize: 15, fontWeight: '700'},
+  mapsLink: {fontSize: 13, fontWeight: '600', marginTop: 4},
+  arrow: {fontSize: 18, fontWeight: '900'},
+  auditRow: {
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    paddingVertical: 14,
+  },
+  auditAction: {fontSize: 13, fontWeight: '800'},
+  auditTime: {fontSize: 12, fontWeight: '500'},
+  empty: {fontSize: 14, fontStyle: 'italic', paddingVertical: 16, textAlign: 'center'},
+  actions: {flexDirection: 'row', gap: 12, marginTop: 40},
+  editBtn: {
+    flex: 2, 
+    paddingVertical: 18, 
+    borderRadius: 16, 
+    alignItems: 'center',
+    elevation: 4,
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+  },
+  editBtnText: {fontWeight: '800', fontSize: 16},
+  deleteBtn: {
+    flex: 1, 
+    paddingVertical: 18, 
+    borderRadius: 16, 
+    alignItems: 'center', 
+    borderWidth: 2,
+  },
+  deleteBtnText: {fontWeight: '800', fontSize: 15},
 });

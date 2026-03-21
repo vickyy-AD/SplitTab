@@ -3,6 +3,7 @@ import {View} from 'react-native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {Svg, Path, Rect, Circle} from 'react-native-svg';
 import {AppTabParamList} from '@/types/navigation';
+import {useTheme} from '@/theme/ThemeContext';
 import GroupsStackNavigator from './GroupsStackNavigator';
 import AnalyticsScreen from '@/features/analytics/AnalyticsScreen';
 import NotificationsScreen from '@/features/notifications/NotificationsScreen';
@@ -49,22 +50,24 @@ const TabIcon = ({name, color, size}: {name: string; color: string; size: number
 };
 
 export default function AppNavigator() {
+  const {colors, isDark} = useTheme();
+
   return (
     <Tab.Navigator
       screenOptions={({route}) => ({
         headerShown: false,
-        tabBarActiveTintColor: '#6C5CE7',
-        tabBarInactiveTintColor: '#999',
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.subText,
         tabBarStyle: {
-          backgroundColor: '#fff',
+          backgroundColor: colors.background,
           borderTopWidth: 1,
-          borderTopColor: '#f0f0f0',
+          borderTopColor: colors.border,
           height: 60,
           paddingBottom: 8,
           elevation: 8,
           shadowColor: '#000',
           shadowOffset: {width: 0, height: -2},
-          shadowOpacity: 0.05,
+          shadowOpacity: isDark ? 0.3 : 0.05,
           shadowRadius: 10,
         },
         tabBarIcon: ({color, size}) => {

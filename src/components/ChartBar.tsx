@@ -1,12 +1,7 @@
-/**
- * ChartBar – Raw SVG bar chart using react-native-svg
- *
- * Renders a single bar for a bar chart.
- * Compose multiple ChartBar components in a Row to form a bar chart.
- */
 import React from 'react';
 import {View, Text, StyleSheet} from 'react-native';
 import {Rect, Svg} from 'react-native-svg';
+import {useTheme} from '@/theme/ThemeContext';
 
 interface Props {
   value: number;
@@ -21,11 +16,13 @@ export default function ChartBar({
   value,
   maxValue,
   label,
-  color = '#6C5CE7',
+  color,
   barWidth = 32,
   maxHeight = 160,
 }: Props) {
+  const {colors} = useTheme();
   const barHeight = maxValue > 0 ? (value / maxValue) * maxHeight : 0;
+  const finalColor = color || colors.primary;
 
   return (
     <View style={styles.container}>
@@ -35,16 +32,16 @@ export default function ChartBar({
           y={maxHeight - barHeight}
           width={barWidth}
           height={barHeight}
-          rx={4}
-          fill={color}
+          rx={6}
+          fill={finalColor}
         />
       </Svg>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, {color: colors.subText}]}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {alignItems: 'center', marginHorizontal: 4},
-  label: {fontSize: 11, color: '#666', marginTop: 4},
+  label: {fontSize: 11, fontWeight: '700', marginTop: 8},
 });

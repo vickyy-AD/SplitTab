@@ -17,6 +17,7 @@ import {launchImageLibrary} from 'react-native-image-picker';
 import {searchLocations, LocationResult} from '@/api/location.service';
 import {CONTACTS} from '@/constants/contacts';
 import CustomToolbar from '@/components/CustomToolbar';
+import {useTheme} from '@/theme/ThemeContext';
 
 const SPLIT_TYPES: {key: SplitType; label: string}[] = [
   {key: 'equal', label: 'Equal'},
@@ -28,6 +29,7 @@ const SPLIT_TYPES: {key: SplitType; label: string}[] = [
 const CURRENCIES: Currency[] = ['INR', 'USD', 'EUR'];
 
 export default function AddExpenseScreen() {
+  const {colors, isDark} = useTheme();
   const route = useRoute<AddExpenseRouteProp>();
   const navigation = useNavigation<GroupsNavProp>();
   const {groupId} = route.params;
@@ -159,8 +161,6 @@ export default function AddExpenseScreen() {
         user.id,
       );
 
-      console.log("Splits:", splits);
-
       await updateLastActivity(groupId, numericAmount);
       navigation.goBack();
     } finally {
@@ -169,59 +169,92 @@ export default function AddExpenseScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]}>
       <CustomToolbar title="Add Expense" />
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
-        <Text style={styles.label}>Description *</Text>
-        <TextInput style={styles.input} placeholder="What was this for?" value={description} onChangeText={setDescription} />
+        <Text style={[styles.label, {color: colors.text}]}>Description *</Text>
+        <TextInput 
+          style={[styles.input, {backgroundColor: colors.card, borderColor: colors.border, color: colors.text}]} 
+          placeholder="What was this for?" 
+          placeholderTextColor={colors.subText}
+          value={description} 
+          onChangeText={setDescription} 
+        />
 
-        <Text style={styles.label}>Amount *</Text>
+        <Text style={[styles.label, {color: colors.text}]}>Amount *</Text>
         <View style={styles.row}>
           <TextInput
-            style={[styles.input, {flex: 1}]}
+            style={[styles.input, {flex: 1, backgroundColor: colors.card, borderColor: colors.border, color: colors.text}]}
             placeholder="0.00"
+            placeholderTextColor={colors.subText}
             value={amount}
             onChangeText={setAmount}
             keyboardType="decimal-pad"
           />
           <View style={styles.currencyRow}>
             {CURRENCIES.map(c => (
-              <TouchableOpacity key={c} style={[styles.chip, currency === c && styles.chipActive]} onPress={() => setCurrency(c)}>
-                <Text style={[styles.chipText, currency === c && styles.chipTextActive]}>{c}</Text>
+              <TouchableOpacity 
+                key={c} 
+                style={[
+                  styles.chip, 
+                  {backgroundColor: currency === c ? colors.primary : colors.card, borderColor: colors.border}
+                ]} 
+                onPress={() => setCurrency(c)}
+              >
+                <Text style={[styles.chipText, {color: currency === c ? '#FFF' : colors.subText}]}>{c}</Text>
               </TouchableOpacity>
             ))}
           </View>
         </View>
 
-        <Text style={styles.label}>Category</Text>
-        <View style={styles.row}>
-          {CATEGORIES.map(cat => (
-            <TouchableOpacity key={cat.key} style={[styles.chip, category === cat.key && styles.chipActive]} onPress={() => setCategory(cat.key)}>
-              <Text style={[styles.chipText, category === cat.key && styles.chipTextActive]}>{cat.emoji} {cat.key}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <Text style={[styles.label, {color: colors.text}]}>Category</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+          <View style={styles.row}>
+            {CATEGORIES.map(cat => (
+              <TouchableOpacity 
+                key={cat.key} 
+                style={[
+                  styles.chip, 
+                  {backgroundColor: category === cat.key ? colors.primary : colors.card, borderColor: colors.border}
+                ]} 
+                onPress={() => setCategory(cat.key)}
+              >
+                <Text style={[styles.chipText, {color: category === cat.key ? '#FFF' : colors.subText}]}>
+                  {cat.emoji} {cat.key}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
 
-        <Text style={styles.label}>Split type</Text>
+        <Text style={[styles.label, {color: colors.text}]}>Split type</Text>
         <View style={styles.row}>
           {SPLIT_TYPES.map(st => (
-            <TouchableOpacity key={st.key} style={[styles.chip, splitType === st.key && styles.chipActive]} onPress={() => setSplitType(st.key)}>
-              <Text style={[styles.chipText, splitType === st.key && styles.chipTextActive]}>{st.label}</Text>
+            <TouchableOpacity 
+              key={st.key} 
+              style={[
+                styles.chip, 
+                {backgroundColor: splitType === st.key ? colors.primary : colors.card, borderColor: colors.border}
+              ]} 
+              onPress={() => setSplitType(st.key)}
+            >
+              <Text style={[styles.chipText, {color: splitType === st.key ? '#FFF' : colors.subText}]}>{st.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
         {splitType === 'exact' && (
-          <View style={styles.listSection}>
-            <Text style={styles.label}>Exact Amounts</Text>
+          <View style={[styles.listSection, {backgroundColor: colors.card}]}>
+            <Text style={[styles.label, {color: colors.text, marginTop: 0}]}>Exact Amounts</Text>
             {members.map(m => (
               <View key={m.userId} style={styles.splitInputRow}>
-                <Text style={styles.splitInputName}>{m.displayName}</Text>
+                <Text style={[styles.splitInputName, {color: colors.text}]}>{m.displayName}</Text>
                 <TextInput
-                  style={styles.splitInputField}
+                  style={[styles.splitInputField, {backgroundColor: colors.background, borderColor: colors.border, color: colors.text}]}
                   keyboardType="decimal-pad"
                   placeholder="0.00"
+                  placeholderTextColor={colors.subText}
                   value={exactAmounts[m.userId] || ''}
                   onChangeText={val => setExactAmounts(prev => ({...prev, [m.userId]: val}))}
                 />
@@ -231,15 +264,16 @@ export default function AddExpenseScreen() {
         )}
 
         {splitType === 'percentage' && (
-          <View style={styles.listSection}>
-            <Text style={styles.label}>Percentages</Text>
+          <View style={[styles.listSection, {backgroundColor: colors.card}]}>
+            <Text style={[styles.label, {color: colors.text, marginTop: 0}]}>Percentages</Text>
             {members.map(m => (
               <View key={m.userId} style={styles.splitInputRow}>
-                <Text style={styles.splitInputName}>{m.displayName}</Text>
+                <Text style={[styles.splitInputName, {color: colors.text}]}>{m.displayName}</Text>
                 <TextInput
-                  style={styles.splitInputField}
+                  style={[styles.splitInputField, {backgroundColor: colors.background, borderColor: colors.border, color: colors.text}]}
                   keyboardType="decimal-pad"
                   placeholder="0%"
+                  placeholderTextColor={colors.subText}
                   value={percentages[m.userId] || ''}
                   onChangeText={val => setPercentages(prev => ({...prev, [m.userId]: val}))}
                 />
@@ -248,29 +282,39 @@ export default function AddExpenseScreen() {
           </View>
         )}
 
-        <Text style={styles.label}>Location (optional)</Text>
+        <Text style={[styles.label, {color: colors.text}]}>Location (optional)</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, {backgroundColor: colors.card, borderColor: colors.border, color: colors.text}]}
           placeholder="Search location..."
+          placeholderTextColor={colors.subText}
           value={locationQuery}
           onChangeText={handleLocationSearch}
         />
         {locationResults.map(r => (
-          <TouchableOpacity key={r.placeId} style={styles.locationResult} onPress={() => handleLocationSelect(r)}>
-            <Text style={styles.locationText} numberOfLines={1}>{r.displayName}</Text>
+          <TouchableOpacity 
+            key={r.placeId} 
+            style={[styles.locationResult, {borderBottomColor: colors.border}]} 
+            onPress={() => handleLocationSelect(r)}
+          >
+            <Text style={[styles.locationText, {color: colors.text}]} numberOfLines={1}>{r.displayName}</Text>
           </TouchableOpacity>
         ))}
 
-        <TouchableOpacity style={styles.receiptBtn} onPress={handlePickReceipt}>
-          <Text style={styles.receiptBtnText}>
+        <TouchableOpacity 
+          style={[styles.receiptBtn, {backgroundColor: colors.card, borderColor: colors.border}]} 
+          onPress={handlePickReceipt}
+        >
+          <Text style={[styles.receiptBtnText, {color: colors.text}]}>
             {receiptUri ? '✅ Receipt attached' : '📷 Attach receipt'}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.submitBtn, isSubmitting && styles.submitDisabled]}
+          style={[styles.submitBtn, {backgroundColor: colors.primary}, isSubmitting && styles.submitDisabled]}
           onPress={handleSubmit}
-          disabled={isSubmitting}>
+          disabled={isSubmitting}
+          activeOpacity={0.8}
+        >
           <Text style={styles.submitText}>{isSubmitting ? 'Saving…' : 'Add Expense'}</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -279,25 +323,59 @@ export default function AddExpenseScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: '#fff'},
-  container: {padding: 20, paddingBottom: 48},
-  label: {fontSize: 14, fontWeight: '600', color: '#555', marginTop: 16, marginBottom: 8},
-  input: {borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: '#333'},
+  safe: {flex: 1},
+  container: {padding: 16, paddingBottom: 48},
+  label: {fontSize: 14, fontWeight: '800', marginTop: 20, marginBottom: 10, textTransform: 'uppercase', letterSpacing: 1},
+  input: {
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    fontWeight: '600',
+  },
   row: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center'},
+  chipScroll: {marginTop: 4},
   currencyRow: {flexDirection: 'row', gap: 6, marginLeft: 8},
-  chip: {paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#e0e0e0', backgroundColor: '#f9f9f9'},
-  chipActive: {borderColor: '#6C5CE7', backgroundColor: '#6C5CE7'},
-  chipText: {fontSize: 13, fontWeight: '600', color: '#333'},
-  chipTextActive: {color: '#fff'},
-  locationResult: {padding: 12, borderBottomWidth: 1, borderBottomColor: '#f0f0f0'},
-  locationText: {fontSize: 14, color: '#333'},
-  receiptBtn: {marginTop: 16, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#e0e0e0', alignItems: 'center', backgroundColor: '#f9f9f9'},
-  receiptBtnText: {fontSize: 14, fontWeight: '600', color: '#333'},
-  submitBtn: {marginTop: 24, backgroundColor: '#6C5CE7', paddingVertical: 16, borderRadius: 14, alignItems: 'center'},
+  chip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 25,
+    borderWidth: 1.5,
+  },
+  chipText: {fontSize: 13, fontWeight: '700'},
+  locationResult: {padding: 14, borderBottomWidth: 1},
+  locationText: {fontSize: 14, fontWeight: '500'},
+  receiptBtn: {
+    marginTop: 20,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    alignItems: 'center',
+  },
+  receiptBtnText: {fontSize: 14, fontWeight: '700'},
+  submitBtn: {
+    marginTop: 32,
+    paddingVertical: 18,
+    borderRadius: 16,
+    alignItems: 'center',
+    elevation: 4,
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+  },
   submitDisabled: {opacity: 0.6},
-  submitText: {color: '#fff', fontWeight: '700', fontSize: 16},
-  listSection: {marginTop: 16, backgroundColor: '#f9f9f9', padding: 12, borderRadius: 12},
-  splitInputRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8},
-  splitInputName: {fontSize: 14, color: '#333', flex: 1},
-  splitInputField: {width: 80, borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 8, padding: 8, textAlign: 'right', backgroundColor: '#fff', color: '#333', fontSize: 16},
+  submitText: {color: '#fff', fontWeight: '800', fontSize: 16},
+  listSection: {marginTop: 20, padding: 16, borderRadius: 16},
+  splitInputRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12},
+  splitInputName: {fontSize: 15, fontWeight: '600', flex: 1},
+  splitInputField: {
+    width: 90,
+    borderWidth: 1.5,
+    borderRadius: 10,
+    padding: 10,
+    textAlign: 'right',
+    fontSize: 16,
+    fontWeight: '700',
+  },
 });

@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import RootNavigator from '@/navigation/RootNavigator';
+import {ThemeProvider} from '@/theme/ThemeContext';
 import {getDatabase} from '@/database/db';
 import {useGroupsStore} from '@/store/groups.store';
 import {useExpensesStore} from '@/store/expenses.store';
@@ -29,7 +30,9 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <RootNavigator />
+      <ThemeProvider>
+        <RootNavigator />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

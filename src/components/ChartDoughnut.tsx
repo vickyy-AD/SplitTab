@@ -1,11 +1,7 @@
-/**
- * ChartDoughnut – Raw SVG doughnut chart using react-native-svg.
- *
- * Renders a segmented doughnut ring from a list of {value, color} data points.
- */
 import React from 'react';
 import {View, Text, StyleSheet} from 'react-native';
 import {Svg, Path, G} from 'react-native-svg';
+import {useTheme} from '@/theme/ThemeContext';
 
 export interface DoughnutSegment {
   value: number;
@@ -44,6 +40,7 @@ export default function ChartDoughnut({
   thickness = 36,
   centerLabel,
 }: Props) {
+  const {colors} = useTheme();
   const cx = size / 2;
   const cy = size / 2;
   const radius = (size - thickness) / 2;
@@ -54,10 +51,19 @@ export default function ChartDoughnut({
   const paths = data.map((seg, i) => {
     const sweep = (seg.value / total) * 360;
     const start = currentAngle;
-    const end = currentAngle + sweep - 1; // -1 gap for visual separation
+    const end = currentAngle + sweep - 2; // Increased gap for modern look
     currentAngle += sweep;
     const d = describeArc(cx, cy, radius, start, end);
-    return <Path key={i} d={d} stroke={seg.color} strokeWidth={thickness} fill="none" />;
+    return (
+      <Path 
+        key={i} 
+        d={d} 
+        stroke={seg.color} 
+        strokeWidth={thickness} 
+        fill="none" 
+        strokeLinecap="round"
+      />
+    );
   });
 
   return (
@@ -67,7 +73,7 @@ export default function ChartDoughnut({
       </Svg>
       {centerLabel ? (
         <View style={[styles.center, {width: size, height: size}]}>
-          <Text style={styles.centerText}>{centerLabel}</Text>
+          <Text style={[styles.centerText, {color: colors.text}]}>{centerLabel}</Text>
         </View>
       ) : null}
     </View>
@@ -81,5 +87,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  centerText: {fontSize: 14, fontWeight: '700', color: '#333'},
+  centerText: {fontSize: 16, fontWeight: '900', textAlign: 'center'},
 });

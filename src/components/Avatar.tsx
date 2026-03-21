@@ -1,5 +1,6 @@
 import React from 'react';
 import {View, Text, StyleSheet} from 'react-native';
+import {useTheme} from '@/theme/ThemeContext';
 
 interface Props {
   name: string;
@@ -11,6 +12,7 @@ interface Props {
  * Renders a colored circle with the member's initials.
  */
 export default function Avatar({name, color, size = 40}: Props) {
+  const {isDark} = useTheme();
   const initials = name
     .split(' ')
     .slice(0, 2)
@@ -41,7 +43,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   initials: {
-    color: '#fff',
+    color: '#FFFFFF',
     fontWeight: '700',
     letterSpacing: 0.5,
   },

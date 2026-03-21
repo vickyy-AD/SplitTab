@@ -2,6 +2,7 @@ import React from 'react';
 import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {Svg, Path} from 'react-native-svg';
+import {useTheme} from '@/theme/ThemeContext';
 
 interface Props {
   title: string;
@@ -11,13 +12,14 @@ interface Props {
 
 /**
  * CustomToolbar – A reusable header component for detail screens.
- * Uses react-native-svg for a clean back arrow icon.
+ * Fully themed for premium light/dark mode experience.
  */
 export default function CustomToolbar({title, showBack = true, rightComponent}: Props) {
   const navigation = useNavigation();
+  const {colors} = useTheme();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, {backgroundColor: colors.background, borderBottomColor: colors.border}]}>
       <View style={styles.leftContainer}>
         {showBack && (
           <TouchableOpacity 
@@ -29,7 +31,7 @@ export default function CustomToolbar({title, showBack = true, rightComponent}: 
             <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
               <Path 
                 d="M15 18L9 12L15 6" 
-                stroke="#333" 
+                stroke={colors.text} 
                 strokeWidth="2.5" 
                 strokeLinecap="round" 
                 strokeLinejoin="round" 
@@ -40,7 +42,7 @@ export default function CustomToolbar({title, showBack = true, rightComponent}: 
       </View>
       
       <View style={styles.centerContainer}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={[styles.title, {color: colors.text}]} numberOfLines={1}>
           {title}
         </Text>
       </View>
@@ -58,9 +60,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
-    backgroundColor: '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
   },
   leftContainer: {
     width: 44,
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rightContainer: {
-    width: 80, // Larger for buttons like "History"
+    width: 80,
     alignItems: 'flex-end',
     justifyContent: 'center',
     paddingRight: 8,
@@ -87,6 +87,5 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#1a1a2e',
   },
 });

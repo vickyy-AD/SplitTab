@@ -15,8 +15,10 @@ import {formatDate} from '@/utils/date';
 import {getCategoryMeta} from '@/constants/categories';
 import EmptyState from '@/components/EmptyState';
 import CustomToolbar from '@/components/CustomToolbar';
+import {useTheme} from '@/theme/ThemeContext';
 
 export default function GroupDetailScreen() {
+  const {colors, isDark} = useTheme();
   const route = useRoute<GroupDetailRouteProp>();
   const navigation = useNavigation<GroupsNavProp>();
   const {groupId} = route.params;
@@ -27,10 +29,6 @@ export default function GroupDetailScreen() {
 
   const group = groups.find(g => g.id === groupId);
   const groupExpenses = expenses.filter(e => e.groupId === groupId);
-
-  useEffect(() => {
-    // No-op for native header as it's hidden, title handled by CustomToolbar
-  }, [group, navigation]);
 
   const handleArchiveToggle = () => {
     if (!group) {return;}
@@ -56,14 +54,27 @@ export default function GroupDetailScreen() {
     const meta = getCategoryMeta(item.category);
     return (
       <TouchableOpacity
-        style={styles.expenseCard}
-        onPress={() => navigation.navigate('ExpenseDetail', {expenseId: item.id})}>
-        <Text style={styles.expenseEmoji}>{meta.emoji}</Text>
-        <View style={styles.expenseInfo}>
-          <Text style={styles.expenseDesc}>{item.description}</Text>
-          <Text style={styles.expenseDate}>{formatDate(item.date)} · Paid by {item.paidBy === user?.id ? 'you' : item.paidBy}</Text>
+        style={[
+          styles.expenseCard, 
+          {
+            backgroundColor: colors.card,
+            shadowColor: colors.shadow,
+            shadowOpacity: isDark ? 0.3 : 0.06,
+          }
+        ]}
+        onPress={() => navigation.navigate('ExpenseDetail', {expenseId: item.id})}
+        activeOpacity={0.7}
+      >
+        <View style={[styles.expenseEmojiContainer, {backgroundColor: isDark ? '#2C2C2E' : '#F5F5F7'}]}>
+          <Text style={styles.expenseEmoji}>{meta.emoji}</Text>
         </View>
-        <Text style={styles.expenseAmount}>
+        <View style={styles.expenseInfo}>
+          <Text style={[styles.expenseDesc, {color: colors.text}]}>{item.description}</Text>
+          <Text style={[styles.expenseDate, {color: colors.subText}]}>
+            {formatDate(item.date)} · Paid by {item.paidBy === user?.id ? 'you' : item.paidBy}
+          </Text>
+        </View>
+        <Text style={[styles.expenseAmount, {color: colors.primary}]}>
           {formatCurrency(item.amount, item.currency)}
         </Text>
       </TouchableOpacity>
@@ -71,44 +82,49 @@ export default function GroupDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]} edges={['top']}>
       <CustomToolbar title={group.name} />
-      {/* Header card */}
-      <View style={styles.headerCard}>
-        <Text style={styles.groupIcon}>{group.icon}</Text>
+      
+      <View style={[styles.headerCard, {backgroundColor: colors.background, borderBottomColor: colors.border}]}>
+        <View style={[styles.groupIconContainer, {backgroundColor: isDark ? colors.card : '#F0F0F0'}]}>
+          <Text style={styles.groupIcon}>{group.icon}</Text>
+        </View>
         <View style={{flex: 1}}>
-          <Text style={styles.groupName}>{group.name}</Text>
+          <Text style={[styles.groupName, {color: colors.text}]}>{group.name}</Text>
           {group.description ? (
-            <Text style={styles.groupDesc}>{group.description}</Text>
+            <Text style={[styles.groupDesc, {color: colors.subText}]}>{group.description}</Text>
           ) : null}
         </View>
-        <TouchableOpacity style={styles.archiveBtn} onPress={handleArchiveToggle}>
-          <Text style={styles.archiveBtnText}>
+        <TouchableOpacity 
+          style={[styles.archiveBtn, {borderColor: colors.border, backgroundColor: isDark ? colors.card : 'transparent'}]} 
+          onPress={handleArchiveToggle}
+        >
+          <Text style={[styles.archiveBtnText, {color: colors.subText}]}>
             {group.isArchived ? 'Unarchive' : 'Archive'}
           </Text>
         </TouchableOpacity>
       </View>
 
-      {/* Action bar */}
-      <View style={styles.actionBar}>
+      <View style={[styles.actionBar, {backgroundColor: colors.background}]}>
         <TouchableOpacity
-          style={styles.actionBtn}
+          style={[styles.actionBtn, {backgroundColor: colors.primary}]}
           onPress={() => navigation.navigate('AddExpense', {groupId})}>
           <Text style={styles.actionBtnText}>+ Add Expense</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.actionBtn, styles.actionBtnOutline]}
+          style={[styles.actionBtn, styles.actionBtnOutline, {borderColor: colors.primary, backgroundColor: colors.card}]}
           onPress={() => navigation.navigate('Balances', {groupId})}>
-          <Text style={styles.actionBtnOutlineText}>Balances</Text>
+          <Text style={[styles.actionBtnOutlineText, {color: colors.primary}]}>Balances</Text>
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.sectionLabel}>Activity</Text>
+      <Text style={[styles.sectionLabel, {color: colors.subText}]}>Activity</Text>
       <FlatList
         data={groupExpenses}
         keyExtractor={e => e.id}
         renderItem={renderExpense}
         contentContainerStyle={groupExpenses.length === 0 ? styles.empty : styles.list}
+        showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <EmptyState emoji="🧾" title="No expenses yet" subtitle="Tap 'Add Expense' to start tracking" />
         }
@@ -118,78 +134,87 @@ export default function GroupDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: '#fff'},
+  safe: {flex: 1},
   headerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
     padding: 16,
-    gap: 12,
+    gap: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
   },
-  groupIcon: {fontSize: 36},
-  groupName: {fontSize: 18, fontWeight: '700', color: '#1a1a2e'},
-  groupDesc: {fontSize: 13, color: '#666', marginTop: 2},
+  groupIconContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  groupIcon: {fontSize: 32},
+  groupName: {fontSize: 20, fontWeight: '800'},
+  groupDesc: {fontSize: 14, marginTop: 2},
   archiveBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#ddd',
   },
-  archiveBtnText: {fontSize: 12, color: '#666'},
+  archiveBtnText: {fontSize: 11, fontWeight: '700', textTransform: 'uppercase'},
   actionBar: {
     flexDirection: 'row',
     gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#fff',
+    paddingVertical: 16,
   },
   actionBtn: {
     flex: 1,
-    backgroundColor: '#6C5CE7',
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingVertical: 12,
+    borderRadius: 14,
     alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 2,
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
   },
-  actionBtnOutline: {backgroundColor: 'transparent', borderWidth: 1, borderColor: '#6C5CE7'},
-  actionBtnText: {color: '#fff', fontWeight: '700', fontSize: 14},
-  actionBtnOutlineText: {color: '#6C5CE7', fontWeight: '700', fontSize: 14},
+  actionBtnOutline: {backgroundColor: 'transparent', borderWidth: 1.5},
+  actionBtnText: {color: '#fff', fontWeight: '800', fontSize: 14},
+  actionBtnOutlineText: {fontWeight: '800', fontSize: 14},
   sectionLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#999',
+    fontSize: 12,
+    fontWeight: '800',
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 8,
+    paddingTop: 8,
+    paddingBottom: 12,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 1,
   },
   list: {
     paddingHorizontal: 16,
-    paddingBottom: 120,
+    paddingBottom: 40,
     flexGrow: 1,
-    backgroundColor: '#fff',
   },
   empty: {flex: 1, justifyContent: 'center', alignItems: 'center'},
   expenseCard: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
+    borderRadius: 18,
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 10,
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 1},
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
+    gap: 14,
+    marginBottom: 12,
+    elevation: 2,
+    shadowOffset: {width: 0, height: 2},
+    shadowRadius: 6,
   },
-  expenseEmoji: {fontSize: 28},
+  expenseEmojiContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  expenseEmoji: {fontSize: 24},
   expenseInfo: {flex: 1},
-  expenseDesc: {fontSize: 15, fontWeight: '600', color: '#1a1a2e'},
-  expenseDate: {fontSize: 12, color: '#999', marginTop: 2},
-  expenseAmount: {fontSize: 15, fontWeight: '700', color: '#6C5CE7'},
+  expenseDesc: {fontSize: 15, fontWeight: '700'},
+  expenseDate: {fontSize: 12, marginTop: 2},
+  expenseAmount: {fontSize: 16, fontWeight: '800'},
 });

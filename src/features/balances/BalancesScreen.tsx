@@ -13,8 +13,10 @@ import {DebtTransaction} from '@/types/models';
 import {formatCurrency} from '@/utils/currency';
 import EmptyState from '@/components/EmptyState';
 import CustomToolbar from '@/components/CustomToolbar';
+import {useTheme} from '@/theme/ThemeContext';
 
 export default function BalancesScreen() {
+  const {colors, isDark} = useTheme();
   const route = useRoute<BalancesRouteProp>();
   const navigation = useNavigation<GroupsNavProp>();
   const {groupId} = route.params;
@@ -35,44 +37,45 @@ export default function BalancesScreen() {
   }, [computeBalances, expenses, groupId, user?.preferredCurrency]);
 
   const renderTransaction = ({item}: {item: DebtTransaction}) => (
-    <View style={styles.txCard}>
-      <Text style={styles.txFrom}>{item.from === user?.id ? 'You' : item.from}</Text>
+    <View style={[styles.txCard, {backgroundColor: colors.card, shadowColor: colors.shadow, shadowOpacity: isDark ? 0.3 : 0.06}]}>
+      <Text style={[styles.txFrom, {color: colors.danger}]}>{item.from === user?.id ? 'You' : item.from}</Text>
       <View style={styles.txArrowContainer}>
-        <Text style={styles.txArrow}>→</Text>
-        <Text style={styles.txAmount}>{formatCurrency(item.amount, item.currency)}</Text>
+        <Text style={[styles.txArrow, {color: colors.subText}]}>→</Text>
+        <Text style={[styles.txAmount, {color: colors.primary}]}>{formatCurrency(item.amount, item.currency)}</Text>
       </View>
-      <Text style={styles.txTo}>{item.to === user?.id ? 'You' : item.to}</Text>
+      <Text style={[styles.txTo, {color: colors.success}]}>{item.to === user?.id ? 'You' : item.to}</Text>
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]}>
       <CustomToolbar 
         title="Balances" 
         rightComponent={
           <TouchableOpacity
-            style={styles.historyBtn}
+            style={[styles.historyBtn, {borderColor: colors.primary}]}
             onPress={() => navigation.navigate('SettlementHistory', {groupId})}>
-            <Text style={styles.historyBtnText}>History</Text>
+            <Text style={[styles.historyBtnText, {color: colors.primary}]}>History</Text>
           </TouchableOpacity>
         }
       />
       
-      <Text style={styles.sectionLabel}>Simplified Transactions</Text>
+      <Text style={[styles.sectionLabel, {color: colors.subText}]}>Simplified Transactions</Text>
       <FlatList
         data={transactions}
         keyExtractor={(_, i) => String(i)}
         renderItem={renderTransaction}
         contentContainerStyle={transactions.length === 0 ? styles.empty : styles.list}
+        showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <EmptyState emoji="🎉" title="All settled up!" subtitle="No outstanding debts in this group." />
         }
         ListFooterComponent={
           transactions.length > 0 ? (
             <TouchableOpacity
-              style={styles.settleBtn}
+              style={[styles.settleBtn, {backgroundColor: colors.primary, shadowColor: colors.shadow}]}
               onPress={() => navigation.navigate('Settlement', {groupId})}>
-              <Text style={styles.settleBtnText}>Record Settlement</Text>
+              <Text style={[styles.settleBtnText, {color: colors.textOnPrimary}]}>Record Settlement</Text>
             </TouchableOpacity>
           ) : null
         }
@@ -82,42 +85,50 @@ export default function BalancesScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: '#f8f8fc'},
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+  safe: {flex: 1},
+  historyBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1.5,
   },
-  title: {fontSize: 22, fontWeight: '800', color: '#1a1a2e'},
-  historyBtn: {paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, borderWidth: 1, borderColor: '#6C5CE7'},
-  historyBtnText: {color: '#6C5CE7', fontWeight: '600', fontSize: 13},
-  sectionLabel: {fontSize: 12, fontWeight: '700', color: '#999', textTransform: 'uppercase', letterSpacing: 0.5, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8},
+  historyBtnText: {fontWeight: '700', fontSize: 13},
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 12,
+  },
   list: {padding: 16, paddingBottom: 40},
   empty: {flex: 1},
   txCard: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: 18,
+    padding: 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 1},
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
+    marginBottom: 12,
+    elevation: 2,
+    shadowOffset: {width: 0, height: 2},
+    shadowRadius: 6,
   },
-  txFrom: {fontSize: 14, fontWeight: '700', color: '#e74c3c', flex: 1},
-  txArrowContainer: {alignItems: 'center'},
-  txArrow: {fontSize: 18, color: '#999'},
-  txAmount: {fontSize: 12, color: '#6C5CE7', fontWeight: '700'},
-  txTo: {fontSize: 14, fontWeight: '700', color: '#27ae60', flex: 1, textAlign: 'right'},
-  settleBtn: {backgroundColor: '#6C5CE7', paddingVertical: 16, borderRadius: 14, alignItems: 'center', marginTop: 8},
-  settleBtnText: {color: '#fff', fontWeight: '700', fontSize: 15},
+  txFrom: {fontSize: 15, fontWeight: '800', flex: 1},
+  txArrowContainer: {alignItems: 'center', marginHorizontal: 12},
+  txArrow: {fontSize: 20, fontWeight: '900'},
+  txAmount: {fontSize: 12, fontWeight: '800', marginTop: 2},
+  txTo: {fontSize: 15, fontWeight: '800', flex: 1, textAlign: 'right'},
+  settleBtn: {
+    paddingVertical: 18,
+    borderRadius: 16,
+    alignItems: 'center',
+    marginTop: 16,
+    elevation: 4,
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+  },
+  settleBtnText: {fontWeight: '800', fontSize: 16},
 });

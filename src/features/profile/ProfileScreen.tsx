@@ -11,10 +11,12 @@ import {Currency} from '@/types/models';
 import {AVATAR_COLORS} from '@/constants/avatarColors';
 import Avatar from '@/components/Avatar';
 import {formatCurrency} from '@/utils/currency';
+import {useTheme} from '@/theme/ThemeContext';
 
 const CURRENCIES: Currency[] = ['INR', 'USD', 'EUR'];
 
 export default function ProfileScreen() {
+  const {colors, isDark} = useTheme();
   const {user, updateProfile, logout} = useAuthStore();
   const {groups} = useGroupsStore();
   const {expenses} = useExpensesStore();
@@ -37,57 +39,66 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.container}>
+    <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Avatar preview */}
         <View style={styles.avatarSection}>
-          <Avatar name={name || user.displayName} color={avatarColor} size={80} />
-          <Text style={styles.email}>{user.email}</Text>
+          <Avatar name={name || user.displayName} color={avatarColor} size={100} />
+          <Text style={[styles.email, {color: colors.subText}]}>{user.email}</Text>
         </View>
 
         {/* Stats */}
-        <View style={styles.statsRow}>
+        <View style={[styles.statsRow, {backgroundColor: colors.card, shadowColor: colors.shadow, shadowOpacity: isDark ? 0.3 : 0.08}]}>
           <View style={styles.statItem}>
-            <Text style={styles.statValue}>{activeGroups}</Text>
-            <Text style={styles.statLabel}>Active Groups</Text>
+            <Text style={[styles.statValue, {color: colors.primary}]}>{activeGroups}</Text>
+            <Text style={[styles.statLabel, {color: colors.subText}]}>Groups</Text>
           </View>
+          <View style={[styles.statDivider, {backgroundColor: colors.border}]} />
           <View style={styles.statItem}>
-            <Text style={styles.statValue}>{formatCurrency(totalPaid, currency)}</Text>
-            <Text style={styles.statLabel}>Total Paid</Text>
+            <Text style={[styles.statValue, {color: colors.primary}]}>{formatCurrency(totalPaid, currency)}</Text>
+            <Text style={[styles.statLabel, {color: colors.subText}]}>Paid</Text>
           </View>
+          <View style={[styles.statDivider, {backgroundColor: colors.border}]} />
           <View style={styles.statItem}>
-            <Text style={styles.statValue}>{expenses.length}</Text>
-            <Text style={styles.statLabel}>Expenses</Text>
+            <Text style={[styles.statValue, {color: colors.primary}]}>{expenses.length}</Text>
+            <Text style={[styles.statLabel, {color: colors.subText}]}>Expenses</Text>
           </View>
         </View>
 
         {/* Edit name */}
-        <Text style={styles.label}>Display name</Text>
-        <TextInput style={styles.input} value={name} onChangeText={setName} />
+        <Text style={[styles.label, {color: colors.text}]}>Display name</Text>
+        <TextInput 
+          style={[styles.input, {backgroundColor: colors.card, borderColor: colors.border, color: colors.text}]} 
+          value={name} 
+          onChangeText={setName} 
+          placeholderTextColor={colors.subText}
+        />
 
         {/* Currency */}
-        <Text style={styles.label}>Preferred currency</Text>
+        <Text style={[styles.label, {color: colors.text}]}>Preferred currency</Text>
         <View style={styles.row}>
           {CURRENCIES.map(c => (
             <TouchableOpacity
               key={c}
-              style={[styles.chip, currency === c && styles.chipActive]}
+              style={[
+                styles.chip, 
+                {backgroundColor: currency === c ? colors.primary : colors.card, borderColor: colors.border}
+              ]}
               onPress={() => setCurrency(c)}>
-              <Text style={[styles.chipText, currency === c && styles.chipTextActive]}>{c}</Text>
+              <Text style={[styles.chipText, {color: currency === c ? '#FFF' : colors.subText}]}>{c}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
         {/* Avatar color */}
-        <Text style={styles.label}>Avatar color</Text>
+        <Text style={[styles.label, {color: colors.text}]}>Avatar color</Text>
         <View style={styles.colorGrid}>
           {AVATAR_COLORS.map(c => (
             <TouchableOpacity
               key={c}
               style={[
                 styles.colorSwatch,
-                {backgroundColor: c},
-                avatarColor === c && styles.colorSwatchSelected,
+                {backgroundColor: c, borderColor: avatarColor === c ? (isDark ? '#FFF' : '#000') : 'transparent'},
               ]}
               onPress={() => setAvatarColor(c)}
             />
@@ -95,14 +106,20 @@ export default function ProfileScreen() {
         </View>
 
         <TouchableOpacity
-          style={[styles.saveBtn, isSaving && styles.btnDisabled]}
+          style={[styles.saveBtn, {backgroundColor: colors.primary}, isSaving && styles.btnDisabled]}
           onPress={handleSave}
-          disabled={isSaving}>
+          disabled={isSaving}
+          activeOpacity={0.8}
+        >
           <Text style={styles.saveBtnText}>{isSaving ? 'Saving…' : 'Save Changes'}</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
-          <Text style={styles.logoutText}>Log Out</Text>
+        <TouchableOpacity 
+          style={[styles.logoutBtn, {borderColor: colors.error}]} 
+          onPress={logout}
+          activeOpacity={0.7}
+        >
+          <Text style={[styles.logoutText, {color: colors.error}]}>Log Out</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -110,39 +127,62 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: '#f8f8fc'},
-  container: {padding: 24, paddingBottom: 48},
-  avatarSection: {alignItems: 'center', marginBottom: 24, gap: 8},
-  email: {fontSize: 14, color: '#666'},
+  safe: {flex: 1},
+  container: {padding: 20, paddingBottom: 48},
+  avatarSection: {alignItems: 'center', marginBottom: 32, gap: 12},
+  email: {fontSize: 15, fontWeight: '500'},
   statsRow: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 16,
-    justifyContent: 'space-around',
-    marginBottom: 24,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.07,
-    shadowRadius: 5,
+    borderRadius: 24,
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 32,
+    elevation: 4,
+    shadowOffset: {width: 0, height: 4},
+    shadowRadius: 10,
   },
-  statItem: {alignItems: 'center'},
-  statValue: {fontSize: 18, fontWeight: '800', color: '#6C5CE7'},
-  statLabel: {fontSize: 11, color: '#999', marginTop: 2},
-  label: {fontSize: 13, fontWeight: '600', color: '#555', marginTop: 16, marginBottom: 8},
-  input: {borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: '#333'},
-  row: {flexDirection: 'row', gap: 10},
-  chip: {paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: '#e0e0e0', backgroundColor: '#f9f9f9'},
-  chipActive: {borderColor: '#6C5CE7', backgroundColor: '#6C5CE7'},
-  chipText: {fontSize: 14, fontWeight: '600', color: '#333'},
-  chipTextActive: {color: '#fff'},
-  colorGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 4},
-  colorSwatch: {width: 44, height: 44, borderRadius: 22},
-  colorSwatchSelected: {borderWidth: 3, borderColor: '#1a1a2e'},
-  saveBtn: {backgroundColor: '#6C5CE7', paddingVertical: 16, borderRadius: 14, alignItems: 'center', marginTop: 28},
+  statItem: {flex: 1, alignItems: 'center'},
+  statDivider: {width: 1, height: 30},
+  statValue: {fontSize: 20, fontWeight: '900'},
+  statLabel: {fontSize: 12, fontWeight: '700', marginTop: 4, textTransform: 'uppercase', letterSpacing: 0.5},
+  label: {fontSize: 14, fontWeight: '800', marginTop: 24, marginBottom: 10, textTransform: 'uppercase', letterSpacing: 1},
+  input: {
+    borderWidth: 1.5, 
+    borderRadius: 14, 
+    paddingHorizontal: 16, 
+    paddingVertical: 14, 
+    fontSize: 16, 
+    fontWeight: '600',
+  },
+  row: {flexDirection: 'row', gap: 12},
+  chip: {
+    paddingHorizontal: 20, 
+    paddingVertical: 12, 
+    borderRadius: 25, 
+    borderWidth: 1.5,
+  },
+  chipText: {fontSize: 14, fontWeight: '700'},
+  colorGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 4},
+  colorSwatch: {width: 48, height: 48, borderRadius: 24, borderWidth: 3},
+  saveBtn: {
+    paddingVertical: 18, 
+    borderRadius: 16, 
+    alignItems: 'center', 
+    marginTop: 40,
+    elevation: 4,
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+  },
   btnDisabled: {opacity: 0.6},
-  saveBtnText: {color: '#fff', fontWeight: '700', fontSize: 16},
-  logoutBtn: {marginTop: 16, paddingVertical: 14, borderRadius: 14, alignItems: 'center', borderWidth: 1, borderColor: '#e0e0e0'},
-  logoutText: {color: '#e74c3c', fontWeight: '600', fontSize: 15},
+  saveBtnText: {color: '#fff', fontWeight: '800', fontSize: 16},
+  logoutBtn: {
+    marginTop: 16, 
+    paddingVertical: 16, 
+    borderRadius: 16, 
+    alignItems: 'center', 
+    borderWidth: 2,
+  },
+  logoutText: {fontWeight: '800', fontSize: 16},
 });
