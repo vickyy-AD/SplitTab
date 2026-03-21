@@ -12,6 +12,7 @@ import {expenseRepository} from '@/database/repositories/expenseRepository';
 import {DebtTransaction} from '@/types/models';
 import {formatCurrency} from '@/utils/currency';
 import EmptyState from '@/components/EmptyState';
+import CustomToolbar from '@/components/CustomToolbar';
 
 export default function BalancesScreen() {
   const route = useRoute<BalancesRouteProp>();
@@ -46,15 +47,17 @@ export default function BalancesScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Balances</Text>
-        <TouchableOpacity
-          style={styles.historyBtn}
-          onPress={() => navigation.navigate('SettlementHistory', {groupId})}>
-          <Text style={styles.historyBtnText}>History</Text>
-        </TouchableOpacity>
-      </View>
-
+      <CustomToolbar 
+        title="Balances" 
+        rightComponent={
+          <TouchableOpacity
+            style={styles.historyBtn}
+            onPress={() => navigation.navigate('SettlementHistory', {groupId})}>
+            <Text style={styles.historyBtnText}>History</Text>
+          </TouchableOpacity>
+        }
+      />
+      
       <Text style={styles.sectionLabel}>Simplified Transactions</Text>
       <FlatList
         data={transactions}

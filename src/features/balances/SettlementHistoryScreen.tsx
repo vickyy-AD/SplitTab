@@ -10,6 +10,7 @@ import {Settlement} from '@/types/models';
 import {formatCurrency} from '@/utils/currency';
 import {formatDateTime} from '@/utils/date';
 import EmptyState from '@/components/EmptyState';
+import CustomToolbar from '@/components/CustomToolbar';
 
 export default function SettlementHistoryScreen() {
   const route = useRoute<SettlementHistoryRouteProp>();
@@ -46,6 +47,7 @@ export default function SettlementHistoryScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <CustomToolbar title="Settlement History" />
       {/* Filter by member */}
       <View style={styles.filterRow}>
         <TouchableOpacity

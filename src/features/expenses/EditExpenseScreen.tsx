@@ -2,6 +2,7 @@ import React from 'react';
 import {View, Text, StyleSheet, SafeAreaView} from 'react-native';
 import {useRoute} from '@react-navigation/native';
 import {EditExpenseRouteProp} from '@/types/navigation';
+import CustomToolbar from '@/components/CustomToolbar';
 
 /**
  * EditExpenseScreen
@@ -16,6 +17,7 @@ export default function EditExpenseScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <CustomToolbar title="Edit Expense" />
       <View style={styles.container}>
         <Text style={styles.title}>Edit Expense</Text>
         <Text style={styles.subtitle}>

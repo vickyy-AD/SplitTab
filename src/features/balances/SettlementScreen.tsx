@@ -8,6 +8,7 @@ import {SettlementRouteProp, GroupsNavProp} from '@/types/navigation';
 import {useBalancesStore} from '@/store/balances.store';
 import {useAuthStore} from '@/store/auth.store';
 import {Currency} from '@/types/models';
+import CustomToolbar from '@/components/CustomToolbar';
 
 const CURRENCIES: Currency[] = ['INR', 'USD', 'EUR'];
 
@@ -51,6 +52,7 @@ export default function SettlementScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <CustomToolbar title="Record Settlement" />
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.label}>From</Text>
         <Text style={styles.value}>{from === user?.id ? 'You' : from}</Text>

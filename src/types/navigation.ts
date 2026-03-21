@@ -11,22 +11,14 @@ export type AuthStackParamList = {
 
 // ─── Groups Stack ─────────────────────────────────────────────
 
-export type GroupsStackParamList = {
+export type GroupsTabParamList = {
   GroupList: undefined;
-  CreateGroup: undefined;
-  GroupDetail: {groupId: string};
-  AddExpense: {groupId: string};
-  EditExpense: {expenseId: string; groupId: string};
-  ExpenseDetail: {expenseId: string};
-  Balances: {groupId: string};
-  Settlement: {groupId: string; fromUserId?: string; toUserId?: string};
-  SettlementHistory: {groupId: string};
 };
 
 // ─── App (Bottom Tabs) ────────────────────────────────────────
 
 export type AppTabParamList = {
-  GroupsTab: undefined;
+  GroupsTab: undefined; // This will point to GroupsTabNavigator/Screen
   AnalyticsTab: undefined;
   NotificationsTab: undefined;
   ProfileTab: undefined;
@@ -37,19 +29,28 @@ export type AppTabParamList = {
 export type RootStackParamList = {
   Auth: undefined;
   App: undefined;
+  // Detail screens moved here to hide tabs
+  CreateGroup: undefined;
+  GroupDetail: {groupId: string}; // Changed back to flat
+  AddExpense: {groupId: string};
+  EditExpense: {expenseId: string; groupId: string};
+  ExpenseDetail: {expenseId: string};
+  Balances: {groupId: string};
+  Settlement: {groupId: string; fromUserId?: string; toUserId?: string};
+  SettlementHistory: {groupId: string};
 };
 
 // ─── Convenience Navigation Prop Types ───────────────────────
 
 export type GroupsNavProp = CompositeNavigationProp<
-  NativeStackNavigationProp<GroupsStackParamList>,
+  NativeStackNavigationProp<RootStackParamList>,
   BottomTabNavigationProp<AppTabParamList>
 >;
 
-export type GroupDetailRouteProp = RouteProp<GroupsStackParamList, 'GroupDetail'>;
-export type AddExpenseRouteProp = RouteProp<GroupsStackParamList, 'AddExpense'>;
-export type EditExpenseRouteProp = RouteProp<GroupsStackParamList, 'EditExpense'>;
-export type ExpenseDetailRouteProp = RouteProp<GroupsStackParamList, 'ExpenseDetail'>;
-export type BalancesRouteProp = RouteProp<GroupsStackParamList, 'Balances'>;
-export type SettlementRouteProp = RouteProp<GroupsStackParamList, 'Settlement'>;
-export type SettlementHistoryRouteProp = RouteProp<GroupsStackParamList, 'SettlementHistory'>;
+export type GroupDetailRouteProp = RouteProp<RootStackParamList, 'GroupDetail'>;
+export type AddExpenseRouteProp = RouteProp<RootStackParamList, 'AddExpense'>;
+export type EditExpenseRouteProp = RouteProp<RootStackParamList, 'EditExpense'>;
+export type ExpenseDetailRouteProp = RouteProp<RootStackParamList, 'ExpenseDetail'>;
+export type BalancesRouteProp = RouteProp<RootStackParamList, 'Balances'>;
+export type SettlementRouteProp = RouteProp<RootStackParamList, 'Settlement'>;
+export type SettlementHistoryRouteProp = RouteProp<RootStackParamList, 'SettlementHistory'>;

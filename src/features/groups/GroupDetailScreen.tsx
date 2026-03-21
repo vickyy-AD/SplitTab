@@ -14,6 +14,7 @@ import {formatCurrency} from '@/utils/currency';
 import {formatDate} from '@/utils/date';
 import {getCategoryMeta} from '@/constants/categories';
 import EmptyState from '@/components/EmptyState';
+import CustomToolbar from '@/components/CustomToolbar';
 
 export default function GroupDetailScreen() {
   const route = useRoute<GroupDetailRouteProp>();
@@ -28,9 +29,7 @@ export default function GroupDetailScreen() {
   const groupExpenses = expenses.filter(e => e.groupId === groupId);
 
   useEffect(() => {
-    if (group) {
-      navigation.setOptions({title: group.name});
-    }
+    // No-op for native header as it's hidden, title handled by CustomToolbar
   }, [group, navigation]);
 
   const handleArchiveToggle = () => {
@@ -73,6 +72,7 @@ export default function GroupDetailScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <CustomToolbar title={group.name} />
       {/* Header card */}
       <View style={styles.headerCard}>
         <Text style={styles.groupIcon}>{group.icon}</Text>

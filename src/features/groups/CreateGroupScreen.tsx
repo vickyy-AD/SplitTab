@@ -10,14 +10,15 @@ import {
   FlatList,
 } from 'react-native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {GroupsStackParamList} from '@/types/navigation';
+import {RootStackParamList} from '@/types/navigation';
 import {useGroupsStore} from '@/store/groups.store';
 import {useAuthStore} from '@/store/auth.store';
 import {CONTACTS} from '@/constants/contacts';
 import Avatar from '@/components/Avatar';
+import CustomToolbar from '@/components/CustomToolbar';
 
 type Props = {
-  navigation: NativeStackNavigationProp<GroupsStackParamList, 'CreateGroup'>;
+  navigation: NativeStackNavigationProp<RootStackParamList, 'CreateGroup'>;
 };
 
 const ICONS = ['💰', '✈️', '🏠', '🎉', '🍕', '🎮', '🚗', '🌴'];
@@ -46,6 +47,7 @@ export default function CreateGroupScreen({navigation}: Props) {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <CustomToolbar title="New Group" />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         {/* Icon picker */}
         <Text style={styles.label}>Icon</Text>

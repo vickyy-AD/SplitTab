@@ -15,6 +15,7 @@ import {getCategoryMeta} from '@/constants/categories';
 import {openInMaps} from '@/api/location.service';
 import {shallow} from 'zustand/shallow';
 import {CONTACTS} from '@/constants/contacts';
+import CustomToolbar from '@/components/CustomToolbar';
 
 export default function ExpenseDetailScreen() {
   const route = useRoute<ExpenseDetailRouteProp>();
@@ -87,6 +88,7 @@ export default function ExpenseDetailScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <CustomToolbar title="Expense Detail" />
       <ScrollView contentContainerStyle={styles.container}>
         {/* Header */}
         <View style={styles.headerCard}>

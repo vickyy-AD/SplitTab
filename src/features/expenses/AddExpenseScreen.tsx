@@ -16,6 +16,7 @@ import {generateId} from '@/utils/id';
 import {launchImageLibrary} from 'react-native-image-picker';
 import {searchLocations, LocationResult} from '@/api/location.service';
 import {CONTACTS} from '@/constants/contacts';
+import CustomToolbar from '@/components/CustomToolbar';
 
 const SPLIT_TYPES: {key: SplitType; label: string}[] = [
   {key: 'equal', label: 'Equal'},
@@ -169,6 +170,7 @@ export default function AddExpenseScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <CustomToolbar title="Add Expense" />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
 
         <Text style={styles.label}>Description *</Text>

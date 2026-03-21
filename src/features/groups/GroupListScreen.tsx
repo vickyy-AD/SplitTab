@@ -8,7 +8,8 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {GroupsStackParamList} from '@/types/navigation';
+import {GroupsTabParamList, RootStackParamList} from '@/types/navigation';
+import {CompositeNavigationProp} from '@react-navigation/native';
 import {useGroupsStore} from '@/store/groups.store';
 import {useAuthStore} from '@/store/auth.store';
 import {Group} from '@/types/models';
@@ -18,7 +19,10 @@ import {timeAgo} from '@/utils/date';
 import {formatCurrency} from '@/utils/currency';
 
 type Props = {
-  navigation: NativeStackNavigationProp<GroupsStackParamList, 'GroupList'>;
+  navigation: CompositeNavigationProp<
+    NativeStackNavigationProp<GroupsTabParamList, 'GroupList'>,
+    NativeStackNavigationProp<RootStackParamList>
+  >;
 };
 
 export default function GroupListScreen({navigation}: Props) {
