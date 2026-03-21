@@ -18,6 +18,7 @@ import ExpenseDetailScreen from '@/features/expenses/ExpenseDetailScreen';
 import BalancesScreen from '@/features/balances/BalancesScreen';
 import SettlementScreen from '@/features/balances/SettlementScreen';
 import SettlementHistoryScreen from '@/features/balances/SettlementHistoryScreen';
+import { StatusBar } from 'react-native';
 
 const Root = createNativeStackNavigator<RootStackParamList>();
 
@@ -41,6 +42,7 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer linking={linking}>
+      <StatusBar backgroundColor={'black'} barStyle={'light-content'} />
       <Root.Navigator screenOptions={{headerShown: false}}>
         {!isOnboarded || !user ? (
           <Root.Screen name="Auth" component={AuthNavigator} />

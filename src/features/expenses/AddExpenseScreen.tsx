@@ -15,9 +15,9 @@ import {convertAmount} from '@/api/currency.service';
 import {generateId} from '@/utils/id';
 import {launchImageLibrary} from 'react-native-image-picker';
 import {searchLocations, LocationResult} from '@/api/location.service';
-import {CONTACTS} from '@/constants/contacts';
 import CustomToolbar from '@/components/CustomToolbar';
 import {useTheme} from '@/theme/ThemeContext';
+import {getUserName} from '@/utils/userMapper';
 
 const SPLIT_TYPES: {key: SplitType; label: string}[] = [
   {key: 'equal', label: 'Equal'},
@@ -55,15 +55,10 @@ export default function AddExpenseScreen() {
 
   React.useEffect(() => {
     getMembersForGroup(groupId).then(groupMembers => {
-      const formatted = groupMembers.map(m => {
-        let name = 'Unknown';
-        if (m.userId === user?.id) name = 'You';
-        else if (m.userId.startsWith('contact_')) {
-          const c = CONTACTS.find(c => c.id === m.userId);
-          name = c?.displayName || 'Unknown';
-        }
-        return {userId: m.userId, displayName: name};
-      });
+      const formatted = groupMembers.map(m => ({
+        userId: m.userId,
+        displayName: getUserName(m.userId, user?.id),
+      }));
       setMembers(formatted);
     });
   }, [groupId, getMembersForGroup, user?.id]);

@@ -1,38 +1,327 @@
-import React from 'react';
-import {View, Text, StyleSheet, SafeAreaView} from 'react-native';
-import {useRoute} from '@react-navigation/native';
-import {EditExpenseRouteProp} from '@/types/navigation';
+import React, {useState, useEffect} from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity,
+  StyleSheet, SafeAreaView, ScrollView, Alert,
+} from 'react-native';
+import {useRoute, useNavigation} from '@react-navigation/native';
+import {EditExpenseRouteProp, GroupsNavProp} from '@/types/navigation';
+import {useExpensesStore} from '@/store/expenses.store';
+import {useAuthStore} from '@/store/auth.store';
+import {SplitType, Category, Currency, Expense} from '@/types/models';
+import {CATEGORIES} from '@/constants/categories';
+import {calculateSplits} from '@/algorithms/splitCalculator';
+import {generateId} from '@/utils/id';
 import CustomToolbar from '@/components/CustomToolbar';
+import {useTheme} from '@/theme/ThemeContext';
+import {groupRepository} from '@/database/repositories/groupRepository';
+import {getUserName} from '@/utils/userMapper';
 
-/**
- * EditExpenseScreen
- *
- * Uses the same form as AddExpenseScreen, pre-populated with existing expense data.
- * For brevity the form is omitted here – wire it up the same way as AddExpenseScreen
- * but load initial state from `useExpensesStore().expenses.find(e => e.id === expenseId)`.
- */
+const SPLIT_TYPES: {key: SplitType; label: string}[] = [
+  {key: 'equal', label: 'Equal'},
+  {key: 'exact', label: 'Exact'},
+  {key: 'percentage', label: '%'},
+  {key: 'shares', label: 'Shares'},
+];
+
+const CURRENCIES: Currency[] = ['INR', 'USD', 'EUR'];
+
 export default function EditExpenseScreen() {
+  const {colors, isDark} = useTheme();
   const route = useRoute<EditExpenseRouteProp>();
+  const navigation = useNavigation<GroupsNavProp>();
   const {expenseId} = route.params;
 
+  const {expenses, splitsByExpense, editExpense, loadSplits} = useExpensesStore();
+  const {user} = useAuthStore();
+
+  const existingExpense = expenses.find(e => e.id === expenseId);
+  const existingSplits = splitsByExpense[expenseId] || [];
+
+  const [description, setDescription] = useState(existingExpense?.description || '');
+  const [amount, setAmount] = useState(existingExpense?.amount.toString() || '');
+  const [currency, setCurrency] = useState<Currency>(existingExpense?.currency || user?.preferredCurrency || 'INR');
+  const [category, setCategory] = useState<Category>(existingExpense?.category || 'Food');
+  const [splitType, setSplitType] = useState<SplitType>(existingExpense?.splitType || 'equal');
+  const [paidBy, setPaidBy] = useState(existingExpense?.paidBy || user?.id || '');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  const [exactAmounts, setExactAmounts] = useState<Record<string, string>>({});
+  const [percentages, setPercentages] = useState<Record<string, string>>({});
+  const [nameMap, setNameMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (existingSplits.length === 0) {
+      loadSplits(expenseId);
+    } else {
+      const exacts: Record<string, string> = {};
+      const percents: Record<string, string> = {};
+      existingSplits.forEach(s => {
+        exacts[s.userId] = s.amount.toString();
+        if (s.percentage) percents[s.userId] = s.percentage.toString();
+      });
+      setExactAmounts(exacts);
+      setPercentages(percents);
+    }
+  }, [expenseId, existingSplits, loadSplits]);
+
+  useEffect(() => {
+    if (existingExpense?.groupId) {
+      groupRepository.getMembersWithNames(existingExpense.groupId).then(mems => {
+        const map: Record<string, string> = {};
+        mems.forEach(m => {map[m.userId] = m.displayName;});
+        setNameMap(map);
+      });
+    }
+  }, [existingExpense?.groupId]);
+
+  if (!existingExpense) return null;
+
+  const memberIds = existingSplits.length > 0 ? existingSplits.map(s => s.userId) : [user?.id || ''];
+
+  const handleSubmit = async () => {
+    if (!user || !description.trim() || !amount) {return;}
+    const numericAmount = parseFloat(amount);
+    if (isNaN(numericAmount) || numericAmount <= 0) {
+      Alert.alert('Invalid amount');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const parsedExact: Record<string, number> = {};
+      const parsedPercents: Record<string, number> = {};
+
+      if (splitType === 'exact') {
+        let sum = 0;
+        for (const m of memberIds) {
+          const val = parseFloat(exactAmounts[m]) || 0;
+          parsedExact[m] = val;
+          sum += val;
+        }
+        if (Math.abs(sum - numericAmount) > 0.01) {
+          Alert.alert('Validation Error', `Exact amounts sum to ${sum}, but total is ${numericAmount}.`);
+          setIsSubmitting(false);
+          return;
+        }
+      } else if (splitType === 'percentage') {
+        let sum = 0;
+        for (const m of memberIds) {
+          const val = parseFloat(percentages[m]) || 0;
+          parsedPercents[m] = val;
+          sum += val;
+        }
+        if (Math.abs(sum - 100) > 0.01) {
+          Alert.alert('Validation Error', `Percentages sum to ${sum}%, but must equal 100%.`);
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
+      const splits = calculateSplits({
+        expenseId,
+        amount: numericAmount,
+        memberIds,
+        type: splitType,
+        exactAmounts: parsedExact,
+        percentages: parsedPercents,
+      });
+
+      await editExpense(
+        {
+          ...existingExpense,
+          description: description.trim(),
+          amount: numericAmount,
+          currency,
+          category,
+          paidBy,
+          splitType,
+          updatedAt: new Date().toISOString(),
+        },
+        splits,
+        user.id,
+      );
+
+      navigation.goBack();
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]}>
       <CustomToolbar title="Edit Expense" />
-      <View style={styles.container}>
-        <Text style={styles.title}>Edit Expense</Text>
-        <Text style={styles.subtitle}>
-          Editing expense: {expenseId}{'\n\n'}
-          Reuse &lt;AddExpenseScreen /&gt; logic with pre-populated state.{'\n'}
-          Call expensesStore.editExpense() on submit.
-        </Text>
-      </View>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+
+        <Text style={[styles.label, {color: colors.text}]}>Description *</Text>
+        <TextInput 
+          style={[styles.input, {backgroundColor: colors.card, borderColor: colors.border, color: colors.text}]} 
+          placeholder="What was this for?" 
+          placeholderTextColor={colors.subText}
+          value={description} 
+          onChangeText={setDescription} 
+        />
+
+        <Text style={[styles.label, {color: colors.text}]}>Amount *</Text>
+        <View style={styles.row}>
+          <TextInput
+            style={[styles.input, {flex: 1, backgroundColor: colors.card, borderColor: colors.border, color: colors.text}]}
+            placeholder="0.00"
+            placeholderTextColor={colors.subText}
+            value={amount}
+            onChangeText={setAmount}
+            keyboardType="decimal-pad"
+          />
+          <View style={styles.currencyRow}>
+            {CURRENCIES.map(c => (
+              <TouchableOpacity 
+                key={c} 
+                style={[
+                  styles.chip, 
+                  {backgroundColor: currency === c ? colors.primary : colors.card, borderColor: colors.border}
+                ]} 
+                onPress={() => setCurrency(c)}
+              >
+                <Text style={[styles.chipText, {color: currency === c ? '#FFF' : colors.subText}]}>{c}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        <Text style={[styles.label, {color: colors.text}]}>Category</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+          <View style={styles.row}>
+            {CATEGORIES.map(cat => (
+              <TouchableOpacity 
+                key={cat.key} 
+                style={[
+                  styles.chip, 
+                  {backgroundColor: category === cat.key ? colors.primary : colors.card, borderColor: colors.border}
+                ]} 
+                onPress={() => setCategory(cat.key)}
+              >
+                <Text style={[styles.chipText, {color: category === cat.key ? '#FFF' : colors.subText}]}>
+                  {cat.emoji} {cat.key}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
+
+        <Text style={[styles.label, {color: colors.text}]}>Split type</Text>
+        <View style={styles.row}>
+          {SPLIT_TYPES.map(st => (
+            <TouchableOpacity 
+              key={st.key} 
+              style={[
+                styles.chip, 
+                {backgroundColor: splitType === st.key ? colors.primary : colors.card, borderColor: colors.border}
+              ]} 
+              onPress={() => setSplitType(st.key)}
+            >
+              <Text style={[styles.chipText, {color: splitType === st.key ? '#FFF' : colors.subText}]}>{st.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {splitType === 'exact' && (
+          <View style={[styles.listSection, {backgroundColor: colors.card}]}>
+            <Text style={[styles.label, {color: colors.text, marginTop: 0}]}>Exact Amounts</Text>
+            {memberIds.map(mid => (
+              <View key={mid} style={styles.splitInputRow}>
+                <Text style={[styles.splitInputName, {color: colors.text}]}>
+                  {getUserName(mid, user?.id, nameMap)}
+                </Text>
+                <TextInput
+                  style={[styles.splitInputField, {backgroundColor: colors.background, borderColor: colors.border, color: colors.text}]}
+                  keyboardType="decimal-pad"
+                  placeholder="0.00"
+                  placeholderTextColor={colors.subText}
+                  value={exactAmounts[mid] || ''}
+                  onChangeText={val => setExactAmounts(prev => ({...prev, [mid]: val}))}
+                />
+              </View>
+            ))}
+          </View>
+        )}
+
+        {splitType === 'percentage' && (
+          <View style={[styles.listSection, {backgroundColor: colors.card}]}>
+            <Text style={[styles.label, {color: colors.text, marginTop: 0}]}>Percentages</Text>
+            {memberIds.map(mid => (
+              <View key={mid} style={styles.splitInputRow}>
+                <Text style={[styles.splitInputName, {color: colors.text}]}>
+                  {getUserName(mid, user?.id, nameMap)}
+                </Text>
+                <TextInput
+                  style={[styles.splitInputField, {backgroundColor: colors.background, borderColor: colors.border, color: colors.text}]}
+                  keyboardType="decimal-pad"
+                  placeholder="0%"
+                  placeholderTextColor={colors.subText}
+                  value={percentages[mid] || ''}
+                  onChangeText={val => setPercentages(prev => ({...prev, [mid]: val}))}
+                />
+              </View>
+            ))}
+          </View>
+        )}
+
+        <TouchableOpacity
+          style={[styles.submitBtn, {backgroundColor: colors.primary}, isSubmitting && styles.submitDisabled]}
+          onPress={handleSubmit}
+          disabled={isSubmitting}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.submitText}>{isSubmitting ? 'Saving…' : 'Save Changes'}</Text>
+        </TouchableOpacity>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: '#fff'},
-  container: {flex: 1, padding: 24, justifyContent: 'center', alignItems: 'center'},
-  title: {fontSize: 22, fontWeight: '700', color: '#1a1a2e', marginBottom: 12},
-  subtitle: {fontSize: 14, color: '#666', textAlign: 'center', lineHeight: 22},
+  safe: {flex: 1},
+  container: {padding: 16, paddingBottom: 48},
+  label: {fontSize: 14, fontWeight: '800', marginTop: 20, marginBottom: 10, textTransform: 'uppercase', letterSpacing: 1},
+  input: {
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  row: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center'},
+  chipScroll: {marginTop: 4},
+  currencyRow: {flexDirection: 'row', gap: 6, marginLeft: 8},
+  chip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 25,
+    borderWidth: 1.5,
+  },
+  chipText: {fontSize: 13, fontWeight: '700'},
+  submitBtn: {
+    marginTop: 32,
+    paddingVertical: 18,
+    borderRadius: 16,
+    alignItems: 'center',
+    elevation: 4,
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+  },
+  submitDisabled: {opacity: 0.6},
+  submitText: {color: '#fff', fontWeight: '800', fontSize: 16},
+  listSection: {marginTop: 20, padding: 16, borderRadius: 16},
+  splitInputRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12},
+  splitInputName: {fontSize: 15, fontWeight: '600', flex: 1},
+  splitInputField: {
+    width: 90,
+    borderWidth: 1.5,
+    borderRadius: 10,
+    padding: 10,
+    textAlign: 'right',
+    fontSize: 16,
+    fontWeight: '700',
+  },
 });

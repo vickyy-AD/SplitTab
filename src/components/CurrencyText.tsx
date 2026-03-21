@@ -2,6 +2,7 @@ import React from 'react';
 import {Text, StyleSheet, TextStyle} from 'react-native';
 import {formatCurrency} from '@/utils/currency';
 import {Currency} from '@/types/models';
+import {useTheme} from '@/theme/ThemeContext';
 
 interface Props {
   amount: number;
@@ -19,12 +20,18 @@ export default function CurrencyText({
   amount,
   currency,
   style,
-  positiveColor = '#27ae60',
-  negativeColor = '#e74c3c',
+  positiveColor,
+  negativeColor,
   showSign = false,
 }: Props) {
-  const color = amount >= 0 ? positiveColor : negativeColor;
+  const {colors} = useTheme();
+  
+  const finalPositive = positiveColor || colors.success;
+  const finalNegative = negativeColor || colors.error;
+  
+  const color = amount >= 0 ? finalPositive : finalNegative;
   const sign = showSign && amount > 0 ? '+' : '';
+  
   return (
     <Text style={[styles.text, {color}, style]}>
       {sign}{formatCurrency(amount, currency)}

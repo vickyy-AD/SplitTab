@@ -1,7 +1,7 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  StyleSheet, SafeAreaView, ScrollView,
+  StyleSheet, SafeAreaView, ScrollView, Modal, FlatList,
 } from 'react-native';
 import {useRoute, useNavigation} from '@react-navigation/native';
 import {SettlementRouteProp, GroupsNavProp} from '@/types/navigation';
@@ -10,6 +10,9 @@ import {useAuthStore} from '@/store/auth.store';
 import {Currency} from '@/types/models';
 import CustomToolbar from '@/components/CustomToolbar';
 import {useTheme} from '@/theme/ThemeContext';
+import {groupRepository} from '@/database/repositories/groupRepository';
+import {useExpensesStore} from '@/store/expenses.store';
+import {getUserName} from '@/utils/userMapper';
 
 const CURRENCIES: Currency[] = ['INR', 'USD', 'EUR'];
 
@@ -17,21 +20,44 @@ export default function SettlementScreen() {
   const {colors, isDark} = useTheme();
   const route = useRoute<SettlementRouteProp>();
   const navigation = useNavigation<GroupsNavProp>();
-  const {groupId, fromUserId, toUserId} = route.params;
+  const {groupId, fromUserId, toUserId: initialToUserId} = route.params;
 
-  const {recordSettlement} = useBalancesStore();
+  const {recordSettlement, computeBalances} = useBalancesStore();
+  const {expenses, splitsByExpense} = useExpensesStore();
   const {user} = useAuthStore();
 
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<Currency>(user?.preferredCurrency ?? 'INR');
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [targetUserId, setTargetUserId] = useState(initialToUserId || '');
+  const [members, setMembers] = useState<Array<{userId: string; displayName: string}>>([]);
+  const [isPickerVisible, setIsPickerVisible] = useState(false);
+  const [isLoadingMembers, setIsLoadingMembers] = useState(true);
+  const [nameMap, setNameMap] = useState<Record<string, string>>({});
 
   const from = fromUserId ?? user?.id ?? '';
-  const to = toUserId ?? '';
+  const selectedMember = members.find(m => m.userId === targetUserId);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const mems = await groupRepository.getMembersWithNames(groupId);
+        const map: Record<string, string> = {};
+        mems.forEach(m => {
+          map[m.userId] = m.displayName;
+        });
+        setNameMap(map);
+        // Don't include the 'from' user in the 'to' list
+        setMembers(mems.filter(m => m.userId !== from));
+      } finally {
+        setIsLoadingMembers(false);
+      }
+    })();
+  }, [groupId, from]);
 
   const handleSettle = async () => {
-    if (!user || !amount || !to) {return;}
+    if (!user || !amount || !targetUserId) {return;}
     const numericAmount = parseFloat(amount);
     if (isNaN(numericAmount) || numericAmount <= 0) {return;}
 
@@ -40,27 +66,61 @@ export default function SettlementScreen() {
       await recordSettlement(
         groupId,
         from,
-        to,
+        targetUserId,
         numericAmount,
         currency,
         note.trim() || undefined,
         user.id,
       );
+      // Refresh balances immediately
+      const formattedExpenses = expenses
+        .filter(e => e.groupId === groupId)
+        .map(e => ({
+          paidBy: e.paidBy,
+          splits: splitsByExpense[e.id] || [],
+        }));
+      await computeBalances(formattedExpenses, groupId, currency);
       navigation.goBack();
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const renderMemberItem = ({item}: {item: {userId: string; displayName: string}}) => (
+    <TouchableOpacity
+      style={[styles.memberItem, {borderBottomColor: colors.border}]}
+      onPress={() => {
+        setTargetUserId(item.userId);
+        setIsPickerVisible(false);
+      }}
+    >
+      <Text style={[styles.memberName, {color: colors.text}]}>
+        {getUserName(item.userId, user?.id, nameMap)}
+      </Text>
+      {targetUserId === item.userId && <Text style={{color: colors.primary, fontWeight: '800'}}>✓</Text>}
+    </TouchableOpacity>
+  );
+
   return (
     <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]}>
       <CustomToolbar title="Record Settlement" />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         <Text style={[styles.label, {color: colors.subText}]}>From</Text>
-        <Text style={[styles.value, {color: colors.text}]}>{from === user?.id ? 'You' : from}</Text>
+        <Text style={[styles.value, {color: colors.text}]}>
+          {getUserName(from, user?.id, nameMap)}
+        </Text>
 
-        <Text style={[styles.label, {color: colors.subText}]}>To</Text>
-        <Text style={[styles.value, {color: colors.text}]}>{to === user?.id ? 'You' : to || 'Select member'}</Text>
+        <Text style={[styles.label, {color: colors.subText, marginTop: 24}]}>To</Text>
+        <TouchableOpacity 
+          style={[styles.selector, {backgroundColor: colors.card, borderColor: colors.border}]}
+          onPress={() => setIsPickerVisible(true)}
+          disabled={!!initialToUserId}
+        >
+          <Text style={[styles.value, {color: targetUserId ? colors.text : colors.subText}]}>
+            {targetUserId ? getUserName(targetUserId, user?.id, nameMap) : 'Select member'}
+          </Text>
+          {!initialToUserId && <Text style={{color: colors.subText}}>▼</Text>}
+        </TouchableOpacity>
 
         <Text style={[styles.label, {color: colors.text, marginTop: 32}]}>Amount</Text>
         <TextInput
@@ -98,14 +158,37 @@ export default function SettlementScreen() {
         />
 
         <TouchableOpacity
-          style={[styles.btn, {backgroundColor: colors.primary}, isSubmitting && styles.btnDisabled]}
+          style={[styles.btn, {backgroundColor: (amount && targetUserId) ? colors.primary : colors.border}, isSubmitting && styles.btnDisabled]}
           onPress={handleSettle}
-          disabled={isSubmitting}
+          disabled={isSubmitting || !amount || !targetUserId}
           activeOpacity={0.8}
         >
           <Text style={styles.btnText}>{isSubmitting ? 'Saving…' : 'Record Settlement'}</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <Modal visible={isPickerVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, {backgroundColor: colors.card}]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, {color: colors.text}]}>Select Member</Text>
+              <TouchableOpacity onPress={() => setIsPickerVisible(false)}>
+                <Text style={{color: colors.primary, fontWeight: '700'}}>Close</Text>
+              </TouchableOpacity>
+            </View>
+            <FlatList
+              data={members}
+              keyExtractor={item => item.userId}
+              renderItem={renderMemberItem}
+              ListEmptyComponent={
+                <Text style={[styles.emptyText, {color: colors.subText}]}>
+                  {isLoadingMembers ? 'Loading members...' : 'No other members found'}
+                </Text>
+              }
+            />
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -115,6 +198,14 @@ const styles = StyleSheet.create({
   container: {padding: 16, paddingBottom: 48},
   label: {fontSize: 14, fontWeight: '800', marginTop: 24, marginBottom: 10, textTransform: 'uppercase', letterSpacing: 1},
   value: {fontSize: 18, fontWeight: '700'},
+  selector: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
   input: {
     borderWidth: 1.5,
     borderRadius: 14,
@@ -122,6 +213,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 16,
     fontWeight: '600',
+    marginBottom: 8,
   },
   row: {flexDirection: 'row', gap: 10, marginBottom: 8},
   chip: {
@@ -143,4 +235,31 @@ const styles = StyleSheet.create({
   },
   btnDisabled: {opacity: 0.6},
   btnText: {color: '#fff', fontWeight: '800', fontSize: 16},
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '70%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  modalTitle: {fontSize: 20, fontWeight: '800'},
+  memberItem: {
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  memberName: {fontSize: 16, fontWeight: '600'},
+  emptyText: {textAlign: 'center', marginTop: 20, fontSize: 14},
 });

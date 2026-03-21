@@ -84,6 +84,8 @@ export interface Settlement {
   groupId: string;
   fromUserId: string; // payer (owes money)
   toUserId: string; // receiver (is owed)
+  fromName?: string;
+  toName?: string;
   amount: number;
   currency: Currency;
   note?: string;

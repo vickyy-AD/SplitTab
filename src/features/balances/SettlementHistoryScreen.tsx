@@ -6,12 +6,15 @@ import {
 import {useRoute} from '@react-navigation/native';
 import {SettlementHistoryRouteProp} from '@/types/navigation';
 import {useBalancesStore} from '@/store/balances.store';
+import {useAuthStore} from '@/store/auth.store';
 import {Settlement} from '@/types/models';
 import {formatCurrency} from '@/utils/currency';
 import {formatDateTime} from '@/utils/date';
 import EmptyState from '@/components/EmptyState';
 import CustomToolbar from '@/components/CustomToolbar';
 import {useTheme} from '@/theme/ThemeContext';
+import {groupRepository} from '@/database/repositories/groupRepository';
+import {getUserName} from '@/utils/userMapper';
 
 export default function SettlementHistoryScreen() {
   const {colors, isDark} = useTheme();
@@ -20,9 +23,19 @@ export default function SettlementHistoryScreen() {
 
   const {settlements, loadSettlements} = useBalancesStore();
   const [filterUser, setFilterUser] = useState<string | null>(null);
+  const {user} = useAuthStore();
+  const [nameMap, setNameMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     loadSettlements(groupId);
+    (async () => {
+      const mems = await groupRepository.getMembersWithNames(groupId);
+      const map: Record<string, string> = {};
+      mems.forEach(m => {
+        map[m.userId] = m.displayName;
+      });
+      setNameMap(map);
+    })();
   }, [groupId, loadSettlements]);
 
   const uniqueUsers = Array.from(
@@ -36,9 +49,16 @@ export default function SettlementHistoryScreen() {
   const renderItem = ({item}: {item: Settlement}) => (
     <View style={[styles.card, {backgroundColor: colors.card, shadowColor: colors.shadow, shadowOpacity: isDark ? 0.3 : 0.06}]}>
       <View style={styles.cardLeft}>
-        <Text style={[styles.from, {color: '#FF5252'}]}>{item.fromUserId}</Text>
-        <Text style={[styles.arrow, {color: colors.subText}]}>→</Text>
-        <Text style={[styles.to, {color: '#4CAF50'}]}>{item.toUserId}</Text>
+        <View style={styles.settlementFlow}>
+          <Text style={[styles.from, {color: colors.error}]}>
+            {getUserName(item.fromUserId, user?.id, {[item.fromUserId]: item.fromName || ''})}
+          </Text>
+          <Text style={[styles.arrow, {color: colors.subText}]}>→</Text>
+          <Text style={[styles.to, {color: colors.success}]}>
+            {getUserName(item.toUserId, user?.id, {[item.toUserId]: item.toName || ''})}
+          </Text>
+        </View>
+        {item.note && <Text style={[styles.note, {color: colors.subText}]}>{item.note}</Text>}
       </View>
       <View style={styles.cardRight}>
         <Text style={[styles.amount, {color: colors.primary}]}>{formatCurrency(item.amount, item.currency)}</Text>
@@ -70,7 +90,7 @@ export default function SettlementHistoryScreen() {
               ]}
               onPress={() => setFilterUser(filterUser === uid ? null : uid)}>
               <Text style={[styles.filterText, {color: filterUser === uid ? '#FFF' : colors.subText}]}>
-                {uid.length > 10 ? uid.slice(0, 10) + '…' : uid}
+                {getUserName(uid, user?.id, nameMap)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -116,11 +136,13 @@ const styles = StyleSheet.create({
     shadowOffset: {width: 0, height: 2},
     shadowRadius: 6,
   },
-  cardLeft: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  cardLeft: {flex: 1, gap: 4},
+  settlementFlow: {flexDirection: 'row', alignItems: 'center', gap: 10},
   from: {fontSize: 14, fontWeight: '800'},
   arrow: {fontSize: 18, fontWeight: '900'},
   to: {fontSize: 14, fontWeight: '800'},
-  cardRight: {alignItems: 'flex-end'},
+  note: {fontSize: 12, fontWeight: '500', marginTop: 4},
+  cardRight: {alignItems: 'flex-end', marginLeft: 12},
   amount: {fontSize: 16, fontWeight: '800'},
   date: {fontSize: 11, fontWeight: '500', marginTop: 4},
 });

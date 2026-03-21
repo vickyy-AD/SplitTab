@@ -8,15 +8,14 @@ import {ExpenseDetailRouteProp, GroupsNavProp} from '@/types/navigation';
 import {useExpensesStore} from '@/store/expenses.store';
 import {useGroupsStore} from '@/store/groups.store';
 import {useAuthStore} from '@/store/auth.store';
-import {ExpenseSplit, AuditLog} from '@/types/models';
+import {AuditLog} from '@/types/models';
 import {formatCurrency} from '@/utils/currency';
 import {formatDate, formatDateTime} from '@/utils/date';
 import {getCategoryMeta} from '@/constants/categories';
 import {openInMaps} from '@/api/location.service';
-import {shallow} from 'zustand/shallow';
-import {CONTACTS} from '@/constants/contacts';
 import CustomToolbar from '@/components/CustomToolbar';
 import {useTheme} from '@/theme/ThemeContext';
+import {getUserName} from '@/utils/userMapper';
 
 export default function ExpenseDetailScreen() {
   const {colors, isDark} = useTheme();
@@ -65,15 +64,6 @@ export default function ExpenseDetailScreen() {
     ]);
   };
 
-  const resolveSplitName = (splitUserId: string) => {
-    if (splitUserId === user?.id) return 'You';
-    if (splitUserId.startsWith('contact_')) {
-      const contact = CONTACTS.find(c => c.id === splitUserId);
-      return contact?.displayName || 'Unknown';
-    }
-    return memberNames[splitUserId] || 'Unknown';
-  };
-
   if (!expense) {
     return (
       <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]}>
@@ -110,7 +100,7 @@ export default function ExpenseDetailScreen() {
             splits.map((split, i) => (
               <View key={split.id} style={[styles.splitRow, i < splits.length - 1 && {borderBottomColor: colors.border, borderBottomWidth: 1}]}>
                 <Text style={[styles.splitUser, {color: colors.text}]}>
-                  {resolveSplitName(split.userId)}
+                  {getUserName(split.userId, user?.id, memberNames)}
                 </Text>
                 <Text style={[styles.splitAmount, {color: colors.text}]}>{formatCurrency(split.amount, expense.currency)}</Text>
               </View>
@@ -155,7 +145,12 @@ export default function ExpenseDetailScreen() {
           ) : (
             auditLogs.map((log, i) => (
               <View key={log.id} style={[styles.auditRow, i < auditLogs.length - 1 && {borderBottomColor: colors.border, borderBottomWidth: 1}]}>
-                <Text style={[styles.auditAction, {color: colors.primary}]}>{log.action.toUpperCase()}</Text>
+                <View>
+                  <Text style={[styles.auditAction, {color: colors.primary}]}>{log.action.toUpperCase()}</Text>
+                  <Text style={[styles.auditUser, {color: colors.subText, fontSize: 11, fontWeight: '600'}]}>
+                    by {getUserName(log.performedBy, user?.id, memberNames)}
+                  </Text>
+                </View>
                 <Text style={[styles.auditTime, {color: colors.subText}]}>{formatDateTime(log.timestamp)}</Text>
               </View>
             ))
@@ -249,6 +244,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   auditAction: {fontSize: 13, fontWeight: '800'},
+  auditUser: {fontSize: 11, fontWeight: '600', marginTop: 2},
   auditTime: {fontSize: 12, fontWeight: '500'},
   empty: {fontSize: 14, fontStyle: 'italic', paddingVertical: 16, textAlign: 'center'},
   actions: {flexDirection: 'row', gap: 12, marginTop: 40},

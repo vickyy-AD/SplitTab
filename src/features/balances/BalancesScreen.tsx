@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
   StyleSheet, SafeAreaView,
@@ -9,11 +9,13 @@ import {useBalancesStore} from '@/store/balances.store';
 import {useExpensesStore} from '@/store/expenses.store';
 import {useAuthStore} from '@/store/auth.store';
 import {expenseRepository} from '@/database/repositories/expenseRepository';
+import {groupRepository} from '@/database/repositories/groupRepository';
 import {DebtTransaction} from '@/types/models';
 import {formatCurrency} from '@/utils/currency';
 import EmptyState from '@/components/EmptyState';
 import CustomToolbar from '@/components/CustomToolbar';
 import {useTheme} from '@/theme/ThemeContext';
+import {getUserName} from '@/utils/userMapper';
 
 export default function BalancesScreen() {
   const {colors, isDark} = useTheme();
@@ -24,26 +26,43 @@ export default function BalancesScreen() {
   const {balances, transactions, computeBalances} = useBalancesStore();
   const {expenses} = useExpensesStore();
   const {user} = useAuthStore();
+  const [nameMap, setNameMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     (async () => {
-      const allSplits = await expenseRepository.getAllSplitsForGroup(groupId);
-      const expensesWithSplits = expenses.map(e => ({
-        paidBy: e.paidBy,
-        splits: allSplits.filter(s => s.expenseId === e.id),
-      }));
+      const [allSplits, members] = await Promise.all([
+        expenseRepository.getAllSplitsForGroup(groupId),
+        groupRepository.getMembersWithNames(groupId),
+      ]);
+
+      const map: Record<string, string> = {};
+      members.forEach(m => {
+        map[m.userId] = m.displayName;
+      });
+      setNameMap(map);
+
+      const expensesWithSplits = expenses
+        .filter(e => e.groupId === groupId)
+        .map(e => ({
+          paidBy: e.paidBy,
+          splits: allSplits.filter(s => s.expenseId === e.id),
+        }));
       computeBalances(expensesWithSplits, groupId, user?.preferredCurrency ?? 'INR');
     })();
   }, [computeBalances, expenses, groupId, user?.preferredCurrency]);
 
   const renderTransaction = ({item}: {item: DebtTransaction}) => (
     <View style={[styles.txCard, {backgroundColor: colors.card, shadowColor: colors.shadow, shadowOpacity: isDark ? 0.3 : 0.06}]}>
-      <Text style={[styles.txFrom, {color: colors.danger}]}>{item.from === user?.id ? 'You' : item.from}</Text>
+      <Text style={[styles.txFrom, {color: colors.error}]}>
+        {getUserName(item.from, user?.id, nameMap)}
+      </Text>
       <View style={styles.txArrowContainer}>
         <Text style={[styles.txArrow, {color: colors.subText}]}>→</Text>
         <Text style={[styles.txAmount, {color: colors.primary}]}>{formatCurrency(item.amount, item.currency)}</Text>
       </View>
-      <Text style={[styles.txTo, {color: colors.success}]}>{item.to === user?.id ? 'You' : item.to}</Text>
+      <Text style={[styles.txTo, {color: colors.success}]}>
+        {getUserName(item.to, user?.id, nameMap)}
+      </Text>
     </View>
   );
 

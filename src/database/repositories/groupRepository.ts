@@ -73,16 +73,28 @@ export const groupRepository = {
 
   // ─── Members ────────────────────────────────────────────────
 
-  async ensureUserExists(userId: string): Promise<void> {
+  async ensureUserExists(userId: string, displayName?: string): Promise<void> {
     const db = await getDatabase();
+    
+    let name = displayName;
+    if (!name) {
+      if (userId.startsWith('contact_')) {
+        const {CONTACTS} = require('@/constants/contacts');
+        const contact = (CONTACTS as any[]).find(c => c.id === userId);
+        name = contact?.displayName || 'Unknown User';
+      } else {
+        name = userId; // Fallback for real users or system accounts
+      }
+    }
+
     await db.executeSql(
       `INSERT OR IGNORE INTO users 
        (id, displayName, email, avatarColor, preferredCurrency, createdAt)
        VALUES (?, ?, ?, ?, ?, ?)`,
       [
         userId,
-        userId,
-        userId + '@dummy.com',
+        name,
+        userId.includes('@') ? userId : `${userId}@dummy.com`,
         '#cccccc',
         'INR',
         new Date().toISOString(),

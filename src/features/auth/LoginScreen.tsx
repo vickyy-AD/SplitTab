@@ -10,12 +10,14 @@ import {
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {AuthStackParamList} from '@/types/navigation';
 import {useAuthStore} from '@/store/auth.store';
+import {useTheme} from '@/theme/ThemeContext';
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, 'Login'>;
 };
 
 export default function LoginScreen({}: Props) {
+  const {colors, isDark} = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -26,33 +28,37 @@ export default function LoginScreen({}: Props) {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, {backgroundColor: colors.background}]}>
       <View style={styles.container}>
         <Text style={styles.logo}>💸</Text>
-        <Text style={styles.title}>Sign in to SplitTab</Text>
-        <Text style={styles.hint}>Use: user@splittab.app / password123</Text>
+        <Text style={[styles.title, {color: colors.text}]}>Sign in to SplitTab</Text>
+        <Text style={[styles.hint, {color: colors.subText}]}>Use: user@splittab.app / password123</Text>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
+        <View style={styles.inputGroup}>
+          <TextInput
+            style={[styles.input, {backgroundColor: colors.card, borderColor: colors.border, color: colors.text}]}
+            placeholder="Email"
+            placeholderTextColor={colors.subText}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+          />
+          <TextInput
+            style={[styles.input, {backgroundColor: colors.card, borderColor: colors.border, color: colors.text}]}
+            placeholder="Password"
+            placeholderTextColor={colors.subText}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+          />
+        </View>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <Text style={[styles.error, {color: colors.error}]}>{error}</Text> : null}
 
         <TouchableOpacity
-          style={[styles.button, isLoading && styles.buttonDisabled]}
+          style={[styles.button, {backgroundColor: colors.primary}, isLoading && styles.buttonDisabled]}
           onPress={handleLogin}
           disabled={isLoading}>
           <Text style={styles.buttonText}>
@@ -65,29 +71,31 @@ export default function LoginScreen({}: Props) {
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: '#fff'},
+  safe: {flex: 1},
   container: {flex: 1, padding: 24, justifyContent: 'center'},
-  logo: {fontSize: 64, textAlign: 'center', marginBottom: 16},
-  title: {fontSize: 26, fontWeight: '800', color: '#1a1a2e', textAlign: 'center', marginBottom: 8},
-  hint: {fontSize: 13, color: '#999', textAlign: 'center', marginBottom: 32},
+  logo: {fontSize: 80, textAlign: 'center', marginBottom: 24},
+  title: {fontSize: 32, fontWeight: '800', textAlign: 'center', marginBottom: 8},
+  hint: {fontSize: 14, fontWeight: '600', textAlign: 'center', marginBottom: 40},
+  inputGroup: {gap: 12, marginBottom: 20},
   input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    marginBottom: 12,
-    color: '#333',
-  },
-  error: {color: '#e74c3c', fontSize: 13, marginBottom: 12, textAlign: 'center'},
-  button: {
-    backgroundColor: '#6C5CE7',
-    paddingVertical: 16,
+    borderWidth: 1.5,
     borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  error: {fontSize: 14, fontWeight: '600', marginBottom: 20, textAlign: 'center'},
+  button: {
+    paddingVertical: 18,
+    borderRadius: 16,
     alignItems: 'center',
     marginTop: 8,
+    elevation: 4,
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
   },
   buttonDisabled: {opacity: 0.6},
-  buttonText: {color: '#fff', fontWeight: '700', fontSize: 16},
+  buttonText: {color: '#fff', fontWeight: '800', fontSize: 16},
 });

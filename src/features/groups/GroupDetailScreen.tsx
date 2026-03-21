@@ -16,6 +16,8 @@ import {getCategoryMeta} from '@/constants/categories';
 import EmptyState from '@/components/EmptyState';
 import CustomToolbar from '@/components/CustomToolbar';
 import {useTheme} from '@/theme/ThemeContext';
+import {groupRepository} from '@/database/repositories/groupRepository';
+import {getUserName} from '@/utils/userMapper';
 
 export default function GroupDetailScreen() {
   const {colors, isDark} = useTheme();
@@ -26,6 +28,18 @@ export default function GroupDetailScreen() {
   const {groups, archiveGroup, unarchiveGroup} = useGroupsStore();
   const expenses = useExpensesStore(state => state.expenses);
   const {user} = useAuthStore();
+  const [nameMap, setNameMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    (async () => {
+      const members = await groupRepository.getMembersWithNames(groupId);
+      const map: Record<string, string> = {};
+      members.forEach(m => {
+        map[m.userId] = m.displayName;
+      });
+      setNameMap(map);
+    })();
+  }, [groupId]);
 
   const group = groups.find(g => g.id === groupId);
   const groupExpenses = expenses.filter(e => e.groupId === groupId);
@@ -71,7 +85,7 @@ export default function GroupDetailScreen() {
         <View style={styles.expenseInfo}>
           <Text style={[styles.expenseDesc, {color: colors.text}]}>{item.description}</Text>
           <Text style={[styles.expenseDate, {color: colors.subText}]}>
-            {formatDate(item.date)} · Paid by {item.paidBy === user?.id ? 'you' : item.paidBy}
+            {formatDate(item.date)} · Paid by {getUserName(item.paidBy, user?.id, nameMap)}
           </Text>
         </View>
         <Text style={[styles.expenseAmount, {color: colors.primary}]}>

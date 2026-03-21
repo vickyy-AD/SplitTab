@@ -30,13 +30,21 @@ export const settlementRepository = {
     );
   },
 
-  async findByGroup(groupId: string): Promise<Settlement[]> {
+  async findByGroup(groupId: string): Promise<(Settlement & {fromName: string, toName: string})[]> {
     const db = await getDatabase();
     const [result] = await db.executeSql(
-      'SELECT * FROM settlements WHERE groupId = ? ORDER BY settledAt DESC;',
+      `SELECT 
+        s.*, 
+        u1.displayName AS fromName, 
+        u2.displayName AS toName
+       FROM settlements s
+       JOIN users u1 ON s.fromUserId = u1.id
+       JOIN users u2 ON s.toUserId = u2.id
+       WHERE s.groupId = ? 
+       ORDER BY s.settledAt DESC;`,
       [groupId],
     );
-    return rowsToArray<Settlement>(result.rows);
+    return rowsToArray<Settlement & {fromName: string, toName: string}>(result.rows);
   },
 
   async findByMemberPair(
