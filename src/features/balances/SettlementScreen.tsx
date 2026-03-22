@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  StyleSheet, SafeAreaView, ScrollView, Modal, FlatList,
+  StyleSheet, SafeAreaView, ScrollView, Modal, FlatList, ActivityIndicator, Alert,
 } from 'react-native';
 import {useRoute, useNavigation} from '@react-navigation/native';
 import {SettlementRouteProp, GroupsNavProp} from '@/types/navigation';
@@ -11,8 +11,11 @@ import {Currency} from '@/types/models';
 import CustomToolbar from '@/components/CustomToolbar';
 import {useTheme} from '@/theme/ThemeContext';
 import {groupRepository} from '@/database/repositories/groupRepository';
+import {exchangeRateRepository} from '@/database/repositories/exchangeRateRepository';
 import {useExpensesStore} from '@/store/expenses.store';
 import {getUserName} from '@/utils/userMapper';
+import {convertAmount, convertCurrency} from '@/api/currency.service';
+import {convertAmount as convertSync} from '@/utils/currencyConverter';
 
 const CURRENCIES: Currency[] = ['INR', 'USD', 'EUR'];
 
@@ -26,30 +29,64 @@ export default function SettlementScreen() {
   const {expenses, splitsByExpense} = useExpensesStore();
   const {user} = useAuthStore();
 
-  const [amount, setAmount] = useState('');
+  const [baseAmount, setBaseAmount] = useState<number>(0);
   const [currency, setCurrency] = useState<Currency>(user?.preferredCurrency ?? 'INR');
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [targetUserId, setTargetUserId] = useState(initialToUserId || '');
   const [members, setMembers] = useState<Array<{userId: string; displayName: string}>>([]);
   const [isPickerVisible, setIsPickerVisible] = useState(false);
   const [isLoadingMembers, setIsLoadingMembers] = useState(true);
   const [nameMap, setNameMap] = useState<Record<string, string>>({});
+  const [ratesMap, setRatesMap] = useState<Record<string, number>>({});
 
   const from = fromUserId ?? user?.id ?? '';
+  const baseCurrency = user?.preferredCurrency ?? 'INR';
   const selectedMember = members.find(m => m.userId === targetUserId);
+
+  // The value shown in the UI input
+  const displayValue = baseAmount > 0 
+    ? convertSync(baseAmount, baseCurrency, currency, ratesMap).toString() 
+    : '';
+
+  const handleCurrencyChange = async (newCurrency: Currency) => {
+    if (newCurrency === currency || !displayValue) {
+      setCurrency(newCurrency);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const numericAmount = parseFloat(displayValue);
+      const converted = await convertCurrency(numericAmount, currency, newCurrency);
+      // Update baseAmount so displayValue follows the new amount in base currency
+      const result = await convertAmount(converted, newCurrency, baseCurrency);
+      setBaseAmount(result.converted);
+      setCurrency(newCurrency);
+    } catch (e) {
+      console.log('Conversion failed', e);
+      Alert.alert('Error', 'Failed to convert currency. Check your connection.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     (async () => {
       try {
-        const mems = await groupRepository.getMembersWithNames(groupId);
+        const [mems, rates] = await Promise.all([
+          groupRepository.getMembersWithNames(groupId),
+          exchangeRateRepository.getAllLatest(),
+        ]);
+        setRatesMap(rates);
         const map: Record<string, string> = {};
-        mems.forEach(m => {
+        mems.forEach((m: any) => {
           map[m.userId] = m.displayName;
         });
         setNameMap(map);
         // Don't include the 'from' user in the 'to' list
-        setMembers(mems.filter(m => m.userId !== from));
+        setMembers(mems.filter((m: any) => m.userId !== from));
       } finally {
         setIsLoadingMembers(false);
       }
@@ -57,8 +94,8 @@ export default function SettlementScreen() {
   }, [groupId, from]);
 
   const handleSettle = async () => {
-    if (!user || !amount || !targetUserId) {return;}
-    const numericAmount = parseFloat(amount);
+    if (!user || !displayValue || !targetUserId) {return;}
+    const numericAmount = parseFloat(displayValue);
     if (isNaN(numericAmount) || numericAmount <= 0) {return;}
 
     setIsSubmitting(true);
@@ -127,8 +164,12 @@ export default function SettlementScreen() {
           style={[styles.input, {backgroundColor: colors.card, borderColor: colors.border, color: colors.text}]}
           placeholder="0.00"
           placeholderTextColor={colors.subText}
-          value={amount}
-          onChangeText={setAmount}
+          value={displayValue}
+          onChangeText={val => {
+            const numericVal = parseFloat(val) || 0;
+            // Back-calculate baseAmount from the entered UI value
+            setBaseAmount(convertSync(numericVal, currency, baseCurrency, ratesMap));
+          }}
           keyboardType="decimal-pad"
         />
 
@@ -141,11 +182,15 @@ export default function SettlementScreen() {
                 styles.chip, 
                 {backgroundColor: currency === c ? colors.primary : colors.card, borderColor: colors.border}
               ]} 
-              onPress={() => setCurrency(c)}
+              onPress={() => handleCurrencyChange(c)}
+              disabled={loading}
             >
               <Text style={[styles.chipText, {color: currency === c ? '#FFF' : colors.subText}]}>{c}</Text>
             </TouchableOpacity>
           ))}
+          {loading && (
+            <ActivityIndicator color={colors.primary} style={{marginLeft: 8}} />
+          )}
         </View>
 
         <Text style={[styles.label, {color: colors.text}]}>Note (optional)</Text>
@@ -158,9 +203,9 @@ export default function SettlementScreen() {
         />
 
         <TouchableOpacity
-          style={[styles.btn, {backgroundColor: (amount && targetUserId) ? colors.primary : colors.border}, isSubmitting && styles.btnDisabled]}
+          style={[styles.btn, {backgroundColor: (displayValue && targetUserId) ? colors.primary : colors.border}, isSubmitting && styles.btnDisabled]}
           onPress={handleSettle}
-          disabled={isSubmitting || !amount || !targetUserId}
+          disabled={isSubmitting || !displayValue || !targetUserId}
           activeOpacity={0.8}
         >
           <Text style={styles.btnText}>{isSubmitting ? 'Saving…' : 'Record Settlement'}</Text>

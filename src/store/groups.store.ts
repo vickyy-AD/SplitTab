@@ -23,7 +23,7 @@ interface GroupsActions {
   setActiveGroup: (id: string | null) => void;
   archiveGroup: (id: string) => Promise<void>;
   unarchiveGroup: (id: string) => Promise<void>;
-  updateLastActivity: (groupId: string, totalSpend: number) => Promise<void>;
+  updateLastActivity: (groupId: string, totalSpendInBase: number) => Promise<void>;
   getMembersForGroup: (groupId: string) => Promise<GroupMember[]>;
   getMembersWithNames: (groupId: string) => Promise<(GroupMember & {displayName: string})[]>;
 }
@@ -96,12 +96,12 @@ export const useGroupsStore = create<GroupsState & GroupsActions>((set, get) => 
     }));
   },
 
-  updateLastActivity: async (groupId, totalSpend) => {
+  updateLastActivity: async (groupId, totalSpendInBase) => {
     const now = new Date().toISOString();
-    await groupRepository.updateTotalSpend(groupId, totalSpend);
+    await groupRepository.updateTotalSpend(groupId, totalSpendInBase);
     set(state => ({
       groups: state.groups.map(g =>
-        g.id === groupId ? {...g, totalSpend, lastActivityAt: now} : g,
+        g.id === groupId ? {...g, totalSpend: totalSpendInBase, lastActivityAt: now} : g,
       ),
     }));
   },

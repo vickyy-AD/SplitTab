@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  StyleSheet, SafeAreaView, ScrollView, Alert,
+  StyleSheet, SafeAreaView, ScrollView, Alert, ActivityIndicator,
 } from 'react-native';
 import {useRoute, useNavigation} from '@react-navigation/native';
 import {AddExpenseRouteProp, GroupsNavProp} from '@/types/navigation';
@@ -11,13 +11,15 @@ import {useAuthStore} from '@/store/auth.store';
 import {SplitType, Category, Currency} from '@/types/models';
 import {CATEGORIES} from '@/constants/categories';
 import {calculateSplits} from '@/algorithms/splitCalculator';
-import {convertAmount} from '@/api/currency.service';
 import {generateId} from '@/utils/id';
 import {launchImageLibrary} from 'react-native-image-picker';
 import {searchLocations, LocationResult} from '@/api/location.service';
 import CustomToolbar from '@/components/CustomToolbar';
 import {useTheme} from '@/theme/ThemeContext';
 import {getUserName} from '@/utils/userMapper';
+import {exchangeRateRepository} from '@/database/repositories/exchangeRateRepository';
+import {convertAmount as convertSync} from '@/utils/currencyConverter';
+import {convertCurrency} from '@/api/currency.service';
 
 const SPLIT_TYPES: {key: SplitType; label: string}[] = [
   {key: 'equal', label: 'Equal'},
@@ -39,7 +41,7 @@ export default function AddExpenseScreen() {
   const {user} = useAuthStore();
 
   const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
+  const [baseAmount, setBaseAmount] = useState<number>(0);
   const [currency, setCurrency] = useState<Currency>(user?.preferredCurrency ?? 'INR');
   const [category, setCategory] = useState<Category>('Food');
   const [splitType, setSplitType] = useState<SplitType>('equal');
@@ -49,11 +51,41 @@ export default function AddExpenseScreen() {
   const [locationResults, setLocationResults] = useState<LocationResult[]>([]);
   const [locationQuery, setLocationQuery] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [members, setMembers] = useState<{userId: string; displayName: string}[]>([]);
   const [exactAmounts, setExactAmounts] = useState<Record<string, string>>({});
   const [percentages, setPercentages] = useState<Record<string, string>>({});
+  const [ratesMap, setRatesMap] = useState<Record<string, number>>({});
+
+  const baseCurrency = user?.preferredCurrency ?? 'INR';
+  const displayValue = baseAmount > 0 
+    ? convertSync(baseAmount, baseCurrency, currency, ratesMap).toString() 
+    : '';
+
+  const handleCurrencyChange = async (newCurrency: Currency) => {
+    if (newCurrency === currency || !displayValue) {
+      setCurrency(newCurrency);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const numericAmount = parseFloat(displayValue);
+      const converted = await convertCurrency(numericAmount, currency, newCurrency);
+      // Update baseAmount to match the new converted value so displayValue reflects it
+      setBaseAmount(convertSync(converted, newCurrency, baseCurrency, ratesMap));
+      setCurrency(newCurrency);
+    } catch (e) {
+      console.log('Conversion failed', e);
+      Alert.alert('Error', 'Failed to convert currency. Check your connection.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   React.useEffect(() => {
+    exchangeRateRepository.getAllLatest().then(setRatesMap);
+
     getMembersForGroup(groupId).then(groupMembers => {
       const formatted = groupMembers.map(m => ({
         userId: m.userId,
@@ -86,8 +118,8 @@ export default function AddExpenseScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!user || !description.trim() || !amount) {return;}
-    const numericAmount = parseFloat(amount);
+    if (!user || !description.trim() || !displayValue) {return;}
+    const numericAmount = parseFloat(displayValue);
     if (isNaN(numericAmount) || numericAmount <= 0) {
       Alert.alert('Invalid amount');
       return;
@@ -136,7 +168,8 @@ export default function AddExpenseScreen() {
         percentages: parsedPercents,
       });
 
-      const {rate} = await convertAmount(numericAmount, currency, user.preferredCurrency).catch(() => ({rate: 1, converted: numericAmount}));
+      const rateKey = `${currency}_${user.preferredCurrency}`;
+      const rate = ratesMap[rateKey] || 1;
 
       await addExpense(
         {
@@ -156,7 +189,8 @@ export default function AddExpenseScreen() {
         user.id,
       );
 
-      await updateLastActivity(groupId, numericAmount);
+      const amountInBase = convertSync(numericAmount, currency, 'INR', ratesMap);
+      await updateLastActivity(groupId, amountInBase);
       navigation.goBack();
     } finally {
       setIsSubmitting(false);
@@ -183,8 +217,12 @@ export default function AddExpenseScreen() {
             style={[styles.input, {flex: 1, backgroundColor: colors.card, borderColor: colors.border, color: colors.text}]}
             placeholder="0.00"
             placeholderTextColor={colors.subText}
-            value={amount}
-            onChangeText={setAmount}
+            value={displayValue}
+            onChangeText={val => {
+              const numericVal = parseFloat(val) || 0;
+              // Back-calculate baseAmount from the entered UI value
+              setBaseAmount(convertSync(numericVal, currency, baseCurrency, ratesMap));
+            }}
             keyboardType="decimal-pad"
           />
           <View style={styles.currencyRow}>
@@ -195,11 +233,15 @@ export default function AddExpenseScreen() {
                   styles.chip, 
                   {backgroundColor: currency === c ? colors.primary : colors.card, borderColor: colors.border}
                 ]} 
-                onPress={() => setCurrency(c)}
+                onPress={() => handleCurrencyChange(c)}
+                disabled={loading}
               >
                 <Text style={[styles.chipText, {color: currency === c ? '#FFF' : colors.subText}]}>{c}</Text>
               </TouchableOpacity>
             ))}
+            {loading && (
+              <ActivityIndicator color={colors.primary} style={{marginLeft: 8}} />
+            )}
           </View>
         </View>
 

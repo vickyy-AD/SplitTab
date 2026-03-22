@@ -9,8 +9,9 @@ import {useBalancesStore} from '@/store/balances.store';
 import {useExpensesStore} from '@/store/expenses.store';
 import {useAuthStore} from '@/store/auth.store';
 import {expenseRepository} from '@/database/repositories/expenseRepository';
+import {exchangeRateRepository} from '@/database/repositories/exchangeRateRepository';
 import {groupRepository} from '@/database/repositories/groupRepository';
-import {DebtTransaction} from '@/types/models';
+import {DebtTransaction, ExpenseSplit} from '@/types/models';
 import {formatCurrency} from '@/utils/currency';
 import EmptyState from '@/components/EmptyState';
 import CustomToolbar from '@/components/CustomToolbar';
@@ -30,24 +31,36 @@ export default function BalancesScreen() {
 
   useEffect(() => {
     (async () => {
-      const [allSplits, members] = await Promise.all([
+      const [allSplits, members, rates] = await Promise.all([
         expenseRepository.getAllSplitsForGroup(groupId),
         groupRepository.getMembersWithNames(groupId),
+        exchangeRateRepository.getAllLatest(),
       ]);
 
       const map: Record<string, string> = {};
-      members.forEach(m => {
+      members.forEach((m: any) => {
         map[m.userId] = m.displayName;
       });
       setNameMap(map);
 
+      const prefCurrency = user?.preferredCurrency ?? 'INR';
+
       const expensesWithSplits = expenses
         .filter(e => e.groupId === groupId)
-        .map(e => ({
-          paidBy: e.paidBy,
-          splits: allSplits.filter(s => s.expenseId === e.id),
-        }));
-      computeBalances(expensesWithSplits, groupId, user?.preferredCurrency ?? 'INR');
+        .map(e => {
+          const rate = e.historicalExchangeRate || 1;
+          const convertedSplits = allSplits
+            .filter((s: ExpenseSplit) => s.expenseId === e.id)
+            .map((s: ExpenseSplit) => ({
+              userId: s.userId,
+              amount: s.amount * rate, // convert to preferred currency
+            }));
+          return {
+            paidBy: e.paidBy,
+            splits: convertedSplits,
+          };
+        });
+      computeBalances(expensesWithSplits, groupId, prefCurrency);
     })();
   }, [computeBalances, expenses, groupId, user?.preferredCurrency]);
 

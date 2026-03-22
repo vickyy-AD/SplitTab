@@ -18,6 +18,8 @@ import CustomToolbar from '@/components/CustomToolbar';
 import {useTheme} from '@/theme/ThemeContext';
 import {groupRepository} from '@/database/repositories/groupRepository';
 import {getUserName} from '@/utils/userMapper';
+import {exchangeRateRepository} from '@/database/repositories/exchangeRateRepository';
+import {convertAmount as convertSync} from '@/utils/currencyConverter';
 
 export default function GroupDetailScreen() {
   const {colors, isDark} = useTheme();
@@ -29,10 +31,15 @@ export default function GroupDetailScreen() {
   const expenses = useExpensesStore(state => state.expenses);
   const {user} = useAuthStore();
   const [nameMap, setNameMap] = useState<Record<string, string>>({});
+  const [ratesMap, setRatesMap] = useState<Record<string, number>>({});
 
   useEffect(() => {
     (async () => {
-      const members = await groupRepository.getMembersWithNames(groupId);
+      const [members, rates] = await Promise.all([
+        groupRepository.getMembersWithNames(groupId),
+        exchangeRateRepository.getAllLatest(),
+      ]);
+      setRatesMap(rates);
       const map: Record<string, string> = {};
       members.forEach(m => {
         map[m.userId] = m.displayName;
@@ -66,6 +73,8 @@ export default function GroupDetailScreen() {
 
   const renderExpense = ({item}: {item: Expense}) => {
     const meta = getCategoryMeta(item.category);
+    const prefCurrency = user?.preferredCurrency ?? 'INR';
+    const amountInPref = convertSync(item.amount, item.currency as any, prefCurrency, ratesMap);
     return (
       <TouchableOpacity
         style={[
@@ -89,7 +98,7 @@ export default function GroupDetailScreen() {
           </Text>
         </View>
         <Text style={[styles.expenseAmount, {color: colors.primary}]}>
-          {formatCurrency(item.amount, item.currency)}
+          {formatCurrency(amountInPref, prefCurrency)}
         </Text>
       </TouchableOpacity>
     );

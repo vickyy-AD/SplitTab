@@ -1,11 +1,12 @@
 import React, {useState, useEffect} from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  StyleSheet, SafeAreaView, ScrollView, Alert,
+  StyleSheet, SafeAreaView, ScrollView, Alert, ActivityIndicator,
 } from 'react-native';
 import {useRoute, useNavigation} from '@react-navigation/native';
 import {EditExpenseRouteProp, GroupsNavProp} from '@/types/navigation';
 import {useExpensesStore} from '@/store/expenses.store';
+import {useGroupsStore} from '@/store/groups.store';
 import {useAuthStore} from '@/store/auth.store';
 import {SplitType, Category, Currency, Expense} from '@/types/models';
 import {CATEGORIES} from '@/constants/categories';
@@ -15,6 +16,9 @@ import CustomToolbar from '@/components/CustomToolbar';
 import {useTheme} from '@/theme/ThemeContext';
 import {groupRepository} from '@/database/repositories/groupRepository';
 import {getUserName} from '@/utils/userMapper';
+import {exchangeRateRepository} from '@/database/repositories/exchangeRateRepository';
+import {convertAmount as convertSync} from '@/utils/currencyConverter';
+import {convertCurrency, convertAmount} from '@/api/currency.service';
 
 const SPLIT_TYPES: {key: SplitType; label: string}[] = [
   {key: 'equal', label: 'Equal'},
@@ -32,24 +36,57 @@ export default function EditExpenseScreen() {
   const {expenseId} = route.params;
 
   const {expenses, splitsByExpense, editExpense, loadSplits} = useExpensesStore();
+  const {updateLastActivity} = useGroupsStore();
   const {user} = useAuthStore();
 
   const existingExpense = expenses.find(e => e.id === expenseId);
   const existingSplits = splitsByExpense[expenseId] || [];
 
   const [description, setDescription] = useState(existingExpense?.description || '');
-  const [amount, setAmount] = useState(existingExpense?.amount.toString() || '');
+  const [baseAmount, setBaseAmount] = useState<number>(existingExpense?.amount || 0);
   const [currency, setCurrency] = useState<Currency>(existingExpense?.currency || user?.preferredCurrency || 'INR');
   const [category, setCategory] = useState<Category>(existingExpense?.category || 'Food');
   const [splitType, setSplitType] = useState<SplitType>(existingExpense?.splitType || 'equal');
   const [paidBy, setPaidBy] = useState(existingExpense?.paidBy || user?.id || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
   
   const [exactAmounts, setExactAmounts] = useState<Record<string, string>>({});
   const [percentages, setPercentages] = useState<Record<string, string>>({});
   const [nameMap, setNameMap] = useState<Record<string, string>>({});
+  const [ratesMap, setRatesMap] = useState<Record<string, number>>({});
+
+  const baseCurrency = user?.preferredCurrency ?? 'INR';
+
+  // Derived display value
+  const displayValue = baseAmount > 0 
+    ? convertSync(baseAmount, baseCurrency, currency, ratesMap).toString() 
+    : '';
+
+  const handleCurrencyChange = async (newCurrency: Currency) => {
+    if (newCurrency === currency || !displayValue) {
+      setCurrency(newCurrency);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const numericAmount = parseFloat(displayValue);
+      const converted = await convertCurrency(numericAmount, currency, newCurrency);
+      // Update baseAmount so displayValue follows the new amount in base currency
+      const result = await convertAmount(converted, newCurrency, baseCurrency);
+      setBaseAmount(result.converted);
+      setCurrency(newCurrency);
+    } catch (e) {
+      console.log('Conversion failed', e);
+      Alert.alert('Error', 'Failed to convert currency. Check your connection.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
+    exchangeRateRepository.getAllLatest().then(setRatesMap);
     if (existingSplits.length === 0) {
       loadSplits(expenseId);
     } else {
@@ -79,8 +116,8 @@ export default function EditExpenseScreen() {
   const memberIds = existingSplits.length > 0 ? existingSplits.map(s => s.userId) : [user?.id || ''];
 
   const handleSubmit = async () => {
-    if (!user || !description.trim() || !amount) {return;}
-    const numericAmount = parseFloat(amount);
+    if (!user || !description.trim() || !displayValue) {return;}
+    const numericAmount = parseFloat(displayValue);
     if (isNaN(numericAmount) || numericAmount <= 0) {
       Alert.alert('Invalid amount');
       return;
@@ -126,6 +163,9 @@ export default function EditExpenseScreen() {
         percentages: parsedPercents,
       });
 
+      const rateKey = `${currency}_${user.preferredCurrency}`;
+      const rate = ratesMap[rateKey] || 1;
+
       await editExpense(
         {
           ...existingExpense,
@@ -136,10 +176,21 @@ export default function EditExpenseScreen() {
           paidBy,
           splitType,
           updatedAt: new Date().toISOString(),
+          historicalExchangeRate: rate,
         },
         splits,
         user.id,
       );
+
+      // Adjust group total spend in base currency (INR)
+      const oldAmountInBase = convertSync(existingExpense.amount, existingExpense.currency, 'INR', ratesMap);
+      const newAmountInBase = convertSync(numericAmount, currency, 'INR', ratesMap);
+      
+      const group = await groupRepository.findById(existingExpense.groupId);
+      if (group) {
+        const adjustedTotal = group.totalSpend - oldAmountInBase + newAmountInBase;
+        await updateLastActivity(existingExpense.groupId, adjustedTotal);
+      }
 
       navigation.goBack();
     } finally {
@@ -167,8 +218,12 @@ export default function EditExpenseScreen() {
             style={[styles.input, {flex: 1, backgroundColor: colors.card, borderColor: colors.border, color: colors.text}]}
             placeholder="0.00"
             placeholderTextColor={colors.subText}
-            value={amount}
-            onChangeText={setAmount}
+            value={displayValue}
+            onChangeText={val => {
+              const numericVal = parseFloat(val) || 0;
+              // Back-calculate baseAmount from the entered UI value
+              setBaseAmount(convertSync(numericVal, currency, baseCurrency, ratesMap));
+            }}
             keyboardType="decimal-pad"
           />
           <View style={styles.currencyRow}>
@@ -179,11 +234,15 @@ export default function EditExpenseScreen() {
                   styles.chip, 
                   {backgroundColor: currency === c ? colors.primary : colors.card, borderColor: colors.border}
                 ]} 
-                onPress={() => setCurrency(c)}
+                onPress={() => handleCurrencyChange(c)}
+                disabled={loading}
               >
                 <Text style={[styles.chipText, {color: currency === c ? '#FFF' : colors.subText}]}>{c}</Text>
               </TouchableOpacity>
             ))}
+            {loading && (
+              <ActivityIndicator color={colors.primary} style={{marginLeft: 8}} />
+            )}
           </View>
         </View>
 

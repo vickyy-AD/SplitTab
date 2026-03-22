@@ -12,9 +12,10 @@ import axiosInstance from './axios';
 import {exchangeRateRepository} from '@/database/repositories/exchangeRateRepository';
 import {Currency} from '@/types/models';
 
-const FRANKFURTER_BASE = 'https://api.frankfurter.app';
+const FRANKFURTER_BASE = 'https://api.frankfurter.dev/v1';
 
 export interface RatesResponse {
+  amount: number;
   base: Currency;
   rates: Record<string, number>;
   date: string;
@@ -55,6 +56,29 @@ export async function getConversionRate(
     if (stale) {return stale.rate;}
     // If completely offline with no cache, return 1 as safe fallback
     return 1;
+  }
+}
+
+/**
+ * Converts an amount using Frankfurter API (with caching logic).
+ * This follows the USER requested pattern: amount, from, to.
+ */
+export async function convertCurrency(
+  amount: number,
+  from: Currency,
+  to: Currency,
+): Promise<number> {
+  if (from === to) return amount;
+  if (!amount || isNaN(amount)) return 0;
+
+  try {
+    const rate = await getConversionRate(from, to);
+    const converted = amount * rate;
+    return parseFloat(converted.toFixed(2));
+  } catch (e) {
+    console.warn('[CurrencyService] convertCurrency failed:', e);
+    // Fallback if anything goes wrong inside getConversionRate (though it has its own fallbacks)
+    return amount;
   }
 }
 

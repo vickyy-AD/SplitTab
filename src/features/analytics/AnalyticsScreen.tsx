@@ -12,6 +12,8 @@ import ChartDoughnut, {DoughnutSegment} from '@/components/ChartDoughnut';
 import {subMonths, format, startOfMonth, endOfMonth} from 'date-fns';
 import {getCategoryMeta} from '@/constants/categories';
 import {useTheme} from '@/theme/ThemeContext';
+import {exchangeRateRepository} from '@/database/repositories/exchangeRateRepository';
+import {convertAmount as convertSync} from '@/utils/currencyConverter';
 
 const CATEGORY_COLORS: Record<Category, string> = {
   Food: '#FF6B6B',
@@ -33,6 +35,7 @@ export default function AnalyticsScreen() {
   const [categoryData, setCategoryData] = useState<DoughnutSegment[]>([]);
   const [topCategory, setTopCategory] = useState<Category | null>(null);
   const [totalPaid, setTotalPaid] = useState(0);
+  const [ratesMap, setRatesMap] = useState<Record<string, number>>({});
 
   useEffect(() => {
     (async () => {
@@ -46,6 +49,10 @@ export default function AnalyticsScreen() {
         Other: 0,
       };
 
+      const rates = await exchangeRateRepository.getAllLatest();
+      setRatesMap(rates);
+      const prefCurrency = user.preferredCurrency ?? 'INR';
+
       for (let i = 5; i >= 0; i--) {
         const d = subMonths(new Date(), i);
         const label = format(d, 'MMM');
@@ -55,8 +62,9 @@ export default function AnalyticsScreen() {
 
         let monthTotal = 0;
         for (const exp of expenses) {
-          monthTotal += exp.amount;
-          catTotals[exp.category] += exp.amount;
+          const converted = convertSync(exp.amount, exp.currency as any, prefCurrency, rates);
+          monthTotal += converted;
+          catTotals[exp.category] += converted;
         }
         months.push({label, total: monthTotal});
       }

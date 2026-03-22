@@ -18,6 +18,8 @@ import EmptyState from '@/components/EmptyState';
 import {timeAgo} from '@/utils/date';
 import {formatCurrency} from '@/utils/currency';
 import {useTheme} from '@/theme/ThemeContext';
+import {exchangeRateRepository} from '@/database/repositories/exchangeRateRepository';
+import {convertAmount as convertSync} from '@/utils/currencyConverter';
 
 type Props = {
   navigation: CompositeNavigationProp<
@@ -32,6 +34,11 @@ export default function GroupListScreen({navigation}: Props) {
   const setActiveGroup = useGroupsStore(state => state.setActiveGroup);
   const user = useAuthStore(state => state.user);
   const [showArchived, setShowArchived] = useState(false);
+  const [ratesMap, setRatesMap] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    exchangeRateRepository.getAllLatest().then(setRatesMap);
+  }, []);
 
   const activeGroups = groups.filter(g => !g.isArchived);
   const archivedGroups = groups.filter(g => !!g.isArchived);
@@ -66,7 +73,10 @@ export default function GroupListScreen({navigation}: Props) {
       </View>
       <View style={styles.cardRight}>
         <Text style={[styles.spend, {color: colors.primary}]}>
-          {formatCurrency(item.totalSpend, user?.preferredCurrency ?? 'INR')}
+          {formatCurrency(
+            convertSync(item.totalSpend, 'INR', user?.preferredCurrency ?? 'INR', ratesMap), 
+            user?.preferredCurrency ?? 'INR'
+          )}
         </Text>
         <Text style={[styles.spendLabel, {color: colors.subText}]}>total spend</Text>
       </View>

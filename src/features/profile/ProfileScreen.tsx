@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useState, useEffect} from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView,
@@ -12,6 +12,8 @@ import {AVATAR_COLORS} from '@/constants/avatarColors';
 import Avatar from '@/components/Avatar';
 import {formatCurrency} from '@/utils/currency';
 import {useTheme} from '@/theme/ThemeContext';
+import {exchangeRateRepository} from '@/database/repositories/exchangeRateRepository';
+import {convertAmount as convertSync} from '@/utils/currencyConverter';
 
 const CURRENCIES: Currency[] = ['INR', 'USD', 'EUR'];
 
@@ -25,12 +27,18 @@ export default function ProfileScreen() {
   const [currency, setCurrency] = useState<Currency>(user?.preferredCurrency ?? 'INR');
   const [avatarColor, setAvatarColor] = useState<string>(user?.avatarColor ?? AVATAR_COLORS[0]);
   const [isSaving, setIsSaving] = useState(false);
+  const [ratesMap, setRatesMap] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    exchangeRateRepository.getAllLatest().then(setRatesMap);
+  }, []);
 
   if (!user) {return null;}
 
   const activeGroups = groups.filter(g => !g.isArchived).length;
-  const getTotalPaid = useExpensesStore(state => state.getTotalPaid);
-  const totalPaid = getTotalPaid(user.id);
+  const totalPaidConverted = expenses
+    .filter(e => e.paidBy === user.id)
+    .reduce((sum, e) => sum + convertSync(e.amount, e.currency as any, currency, ratesMap), 0);
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -55,7 +63,7 @@ export default function ProfileScreen() {
           </View>
           <View style={[styles.statDivider, {backgroundColor: colors.border}]} />
           <View style={styles.statItem}>
-            <Text style={[styles.statValue, {color: colors.primary}]}>{formatCurrency(totalPaid, currency)}</Text>
+            <Text style={[styles.statValue, {color: colors.primary}]}>{formatCurrency(totalPaidConverted, currency)}</Text>
             <Text style={[styles.statLabel, {color: colors.subText}]}>Paid</Text>
           </View>
           <View style={[styles.statDivider, {backgroundColor: colors.border}]} />

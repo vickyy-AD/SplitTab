@@ -56,4 +56,15 @@ export const exchangeRateRepository = {
       );
     }
   },
+
+  async getAllLatest(): Promise<Record<string, number>> {
+    const db = await getDatabase();
+    const [result] = await db.executeSql('SELECT baseCurrency, targetCurrency, rate FROM cached_exchange_rates;');
+    const rates: Record<string, number> = {};
+    for (let i = 0; i < result.rows.length; i++) {
+      const row = result.rows.item(i);
+      rates[`${row.baseCurrency}_${row.targetCurrency}`] = row.rate;
+    }
+    return rates;
+  },
 };
